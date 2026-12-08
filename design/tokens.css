@@ -1,0 +1,52 @@
+/* Estilo visual v1 — "claro, aireado, verde lima" (referencia de estilo: meshy.ai/es/enterprise).
+   Solo se toma el lenguaje visual (color, tipografía, formas); ni textos ni imágenes. */
+:root{
+  /* superficie */
+  --bg:#FFFFFF;
+  --wash-mint:#CFF5EE;           /* extremo izquierdo del degradado del hero */
+  --wash-lime:#E6F7C8;           /* extremo derecho */
+  --hero-gradient:linear-gradient(100deg,var(--wash-mint) 0%,#FFFFFF 48%,var(--wash-lime) 100%);
+  --card:#FFFFFF;
+  --card-border:rgba(0,0,0,.06);
+  --card-shadow:0 8px 28px -12px rgba(20,60,30,.18),0 1px 3px rgba(0,0,0,.06);
+  /* texto */
+  --ink:#000000;                 /* titulares */
+  --text:#2E2E2E;                /* cuerpo */
+  --muted:rgba(0,0,0,.62);       /* subtítulos */
+  /* acento */
+  --lime:#9CFF57;                /* CTA principal */
+  --lime-2:#B8FF7A;
+  --cta-gradient:linear-gradient(180deg,var(--lime-2),var(--lime));
+  --green:#2E9B2E;               /* cifras, check, estados OK */
+  --forest:#061A0F;              /* secciones oscuras */
+  --on-forest:#DEDEDE;
+  --black:#0E0E0E;               /* botón secundario sólido */
+  /* tipografía */
+  --font:'Barlow',system-ui,-apple-system,'Segoe UI',sans-serif;
+  /* forma */
+  --r-sm:8px;--r-md:15px;--r-lg:20px;--r-xl:40px;--r-pill:999px;
+}
+body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font);font-size:16px;line-height:1.5}
+h1,h2,h3{color:var(--ink);font-weight:600;letter-spacing:-.02em;margin:0}
+h1{font-size:clamp(2.2rem,5vw,3rem);line-height:1.1}
+h2{font-size:clamp(1.8rem,3.4vw,2.5rem);line-height:1.15}
+.lead{color:var(--muted);font-size:1.125rem;max-width:56ch}
+.eyebrow{font-size:.75rem;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
+.hero{background:var(--hero-gradient)}
+/* botones */
+.btn{display:inline-flex;align-items:center;gap:10px;height:44px;padding:0 24px;border:0;border-radius:var(--r-pill);font:600 1rem var(--font);cursor:pointer;text-decoration:none}
+.btn-cta{background:var(--cta-gradient);color:#0B1A0B;height:54px;padding:0 30px;font-size:1.125rem;box-shadow:0 10px 30px -10px rgba(120,230,60,.7)}
+.btn-dark{background:var(--black);color:#fff;border-radius:var(--r-sm);height:36px;padding:0 14px;font-size:.875rem;font-weight:500}
+.btn-ghost{background:#fff;color:var(--ink);border:1px solid var(--card-border);border-radius:var(--r-sm);height:36px;padding:0 14px;font-size:.875rem;font-weight:500}
+.btn:hover{filter:brightness(.97);transform:translateY(-1px)}
+/* tarjetas y chips */
+.card{background:var(--card);border:1px solid var(--card-border);border-radius:var(--r-lg);box-shadow:var(--card-shadow);padding:20px}
+.chip{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;background:#fff;border:1px solid var(--card-border);border-radius:var(--r-md);box-shadow:var(--card-shadow);font-size:.85rem}
+.chip .dot{width:7px;height:7px;border-radius:50%;background:var(--green)}
+.stat{font-size:3rem;font-weight:600;color:var(--green);letter-spacing:-.02em}
+/* sección oscura con esquinas superiores redondeadas */
+.dark{background:var(--forest);color:var(--on-forest);border-radius:var(--r-xl) var(--r-xl) 0 0}
+.dark h2,.dark h3{color:#fff}
+.dark .card{background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.1);box-shadow:none}
+:focus-visible{outline:3px solid var(--green);outline-offset:3px;border-radius:6px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}

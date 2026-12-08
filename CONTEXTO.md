@@ -67,6 +67,9 @@ administrativos, EPP) y **emergencia y evacuación**. Después: permiso de traba
 - **Modelo de datos previsto:** organizaciones, usuarios/técnicos, trabajadores (cédula), capacitaciones,
   lecciones, intentos/resultados, certificados (código de verificación), eventos de auditoría.
 
+## 5b. Estilo visual
+Claro y aireado, degradado menta→lima, Barlow, CTA lima en píldora, tarjetas blancas con sombra suave y sección verde bosque. Referencia: meshy.ai/es/enterprise. Ver `docs/02-estilo-visual.md` y `design/tokens.css`.
+
 ## 6. Modelo de negocio (hipótesis)
 - Cobro por empresa/mes escalonado por número de trabajadores; plan gratis limitado para probar.
 - Competencia: consultoras SST y plataformas de cursos en línea. Diferencial: evidencia lista para el SUT
