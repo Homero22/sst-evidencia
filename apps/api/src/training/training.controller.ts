@@ -30,6 +30,7 @@ export class PublicController {
   @Post('attempts/:id/answer') answer(@Param('id', ParseUUIDPipe) id: string, @Body() dto: AnswerDto) { return this.s.answer(id, dto); }
   @Post('attempts/:id/practice') practice(@Param('id', ParseUUIDPipe) id: string, @Body() dto: PracticeDto) { return this.s.practice(id, dto); }
   @Post('attempts/:id/hunt') hunt(@Param('id', ParseUUIDPipe) id: string, @Body() dto: HuntDto) { return this.s.hunt(id, dto); }
+  @Get('attempts/:id/plant') plant(@Param('id', ParseUUIDPipe) id: string) { return this.s.plant(id); }
   @Post('attempts/:id/finish') finish(@Param('id', ParseUUIDPipe) id: string) { return this.s.finish(id); }
   @Get('certificates/:code') verify(@Param('code') c: string) { return this.s.verify(c); }
 }

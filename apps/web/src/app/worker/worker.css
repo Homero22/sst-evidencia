@@ -99,6 +99,8 @@ p { line-height: 1.45; }
 .stars { display: flex; justify-content: center; gap: 6px; color: rgba(255, 255, 255, .35); }
 .stars .on { color: var(--tertiary); animation: pop .5s backwards; }
 .stars .on:nth-child(2) { animation-delay: .15s; } .stars .on:nth-child(3) { animation-delay: .3s; }
+.fixed-msg { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px !important; padding: 6px 12px; border-radius: 999px;
+  background: rgba(255, 255, 255, .14); opacity: 1 !important; font-weight: 600; }
 .pct { font-size: 44px; font-weight: 700; line-height: 1.1; margin-top: 6px; }
 .badges { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
 .badges li { display: flex; gap: 12px; align-items: center; padding: 10px; border-radius: 12px; border: 1px dashed var(--border-strong); color: var(--muted); }

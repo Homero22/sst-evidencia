@@ -297,7 +297,15 @@ se necesitara un render muy personalizado, que no es el caso.
   Solo se muestran las que aplican al contenido de la capacitación. Ninguna premia solo la velocidad.
 - **Panel**: la tabla de resultados muestra estrellas; el detalle del intento muestra práctica, estrellas e
   insignias; el CSV suma las columnas Práctica, Estrellas e Insignias. La página de verificación muestra estrellas e insignias.
-- **Pendiente**: el mapa de progreso "Mi planta segura", mentor con audio y retos por equipo (§5).
+- **Mi planta segura**: plano de la planta con 5 zonas, cada una ligada a un tema (`apps/api/src/training/plant.ts`):
+  Taller (Identificación de peligros), Producción (Jerarquía de controles), Bodega (EPP), Cuarto eléctrico
+  (Bloqueo y etiquetado) y Salidas y evacuación. Estados: **segura** (aprobó ese tema, con sus mejores estrellas),
+  **con peligros** (la empresa tiene una capacitación activa del tema y aún no la aprueba; botón "Arreglar" que abre
+  su enlace) y **próximamente** (no hay capacitación del tema). Al aprobar un tema por primera vez la zona se ilumina y
+  aparece "Arreglaste la zona …". Se consulta con `GET /public/attempts/:id/plant`: el id del intento es la llave,
+  no se busca por cédula, y solo mira datos de la empresa del intento. Se muestra en la pantalla de logros.
+- **Pendiente**: mentor con audio y retos por equipo (§6). Las zonas son fijas en código y se emparejan por el
+  texto del tema; si se agregan plantillas o temas nuevos, hay que sumarlos a `ZONES` y al plano.
   La práctica y sus pistas se declaran desde el celular (no hay forma de comprobarlas en el servidor).
 
 ## 13. Preguntas abiertas

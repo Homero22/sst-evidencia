@@ -13,6 +13,7 @@ import { Training } from '../entities/training.entity';
 import { Worker } from '../entities/worker.entity';
 import { isValidCedula } from './cedula';
 import { badgeList, starsFor } from './badges';
+import { ZONES, ZoneState } from './plant';
 import { AnswerDto, CreateTrainingDto, HuntDto, PracticeDto, StartDto, TrainingListQuery, UpdateTrainingDto } from './dto';
 import { HuntContent, PRACTICA_01 } from './hunt-template';
 import { toScenarioRows } from './template';
@@ -283,6 +284,36 @@ export class TrainingService {
     }
     return { passed, score, maxScore, percent, threshold: t.passThresholdPct, completedAt: a.completedAt, certificateCode: code,
       stars: a.stars, badges: badgeList(earned), available: badgeList(available), practice: a.practice };
+  }
+
+  /**
+   * Mapa "Mi planta segura" del trabajador de este intento, dentro de su empresa.
+   * El id del intento (UUID que solo tiene su celular) es la llave: no se consulta por cédula.
+   */
+  async plant(attemptId: string) {
+    const a = await this.attempts.findOne({ where: { id: attemptId } });
+    if (!a) throw new NotFoundException('Intento no encontrado');
+    const org = a.organizationId;
+    const passed: { topic: string; id: string; stars: number | null; completedAt: Date }[] = await this.attempts.manager.query(
+      `SELECT t.topic, a.id, a.stars, a."completedAt"
+         FROM attempts a JOIN trainings t ON t.id = a."trainingId" AND t."organizationId" = $1
+        WHERE a."organizationId" = $1 AND a."workerId" = $2 AND a.status = 'passed'
+        ORDER BY a."completedAt"`, [org, a.workerId]);
+    const active = await this.trainings.find({ where: { organizationId: org, active: true }, order: { createdAt: 'DESC' } });
+    const zones = ZONES.map((z) => {
+      const mine = passed.filter((p) => p.topic === z.topic);
+      const training = active.find((t) => t.topic === z.topic) ?? null;
+      const state: ZoneState = mine.length ? 'fixed' : training ? 'pending' : 'soon';
+      return {
+        id: z.id, name: z.name, topic: z.topic, state,
+        stars: mine.length ? Math.max(...mine.map((m) => m.stars ?? 1)) : 0,
+        // Recién arreglada: la primera aprobación del tema es este intento.
+        justFixed: mine.length > 0 && mine[0].id === a.id,
+        // Enlace para seguir avanzando (los enlaces de capacitación ya son públicos vía QR).
+        next: state === 'pending' && training ? { title: training.title, token: training.accessToken } : null,
+      };
+    });
+    return { fixed: zones.filter((z) => z.state === 'fixed').length, total: zones.length, zones };
   }
 
   async verify(code: string) {

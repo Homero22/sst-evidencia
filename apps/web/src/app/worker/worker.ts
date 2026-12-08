@@ -7,6 +7,7 @@ import { API_URL } from '../core/api';
 import { Icon, IconName } from '../shared/icon';
 import { HazardHunt, HuntDone } from './hazard-hunt';
 import { Hotspot, HuntData } from './hunt-game';
+import { Plant, PlantMap } from './plant-map';
 
 interface Option { id: string; label: string }
 interface Scenario { id: string; kind: 'game' | 'question' | 'hazard_hunt'; title: string; hazard?: string; prompt: string; options?: Option[] }
@@ -29,7 +30,7 @@ const STEPS = [
 
 @Component({
   selector: 'app-worker',
-  imports: [FormsModule, HazardHunt, Icon],
+  imports: [FormsModule, HazardHunt, Icon, PlantMap],
   templateUrl: './worker.html',
   styleUrl: './worker.css',
 })
@@ -49,6 +50,8 @@ export class Worker {
   picked = signal(''); fb = signal<Feedback | null>(null);
   result = signal<Result | null>(null); qr = signal('');
   hunt = signal<HuntResult | null>(null);
+  plant = signal<Plant | null>(null);
+  justFixed = computed(() => this.plant()?.zones.find((z) => z.justFixed) ?? null);
   private shownAt = 0;
   private huntCmp = viewChild(HazardHunt);
 
@@ -124,12 +127,17 @@ export class Worker {
 
   asHunt(s: Scenario) { return s as unknown as HuntData; }
 
+  /** Último envío de búsqueda, para reintentarlo si falla la red (los toques ya no se pueden repetir). */
+  pendingHunt: { s: Scenario; ev: HuntDone } | null = null;
+
   huntDone(s: Scenario, ev: HuntDone) {
+    this.pendingHunt = { s, ev };
     this.busy.set(true); this.error.set('');
     this.http.post<HuntResult>(`${API_URL}/public/attempts/${this.attemptId}/hunt`,
       { scenarioId: s.id, taps: ev.taps, durationMs: ev.durationMs }).subscribe({
       next: (r) => {
         this.hunt.set(r);
+        this.pendingHunt = null;
         this.score.update((n) => n + r.points);
         this.huntCmp()?.reveal(r.hazards.filter((z) => !z.found).map((z) => z.id));
         this.busy.set(false);
@@ -144,6 +152,8 @@ export class Worker {
     this.http.post<Result>(`${API_URL}/public/attempts/${this.attemptId}/finish`, {}).subscribe({
       next: async (r) => {
         this.result.set(r);
+        this.plant.set(null);
+        this.http.get<Plant>(`${API_URL}/public/attempts/${this.attemptId}/plant`).subscribe({ next: (p) => this.plant.set(p), error: () => {} });
         if (r.certificateCode) this.qr.set(await QRCode.toDataURL(this.verifyUrl(), { margin: 1, width: 280, color: { dark: '#1f3a5f' } }));
         this.phase.set('done'); this.busy.set(false);
         window.scrollTo({ top: 0 });

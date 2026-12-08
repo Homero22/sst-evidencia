@@ -90,6 +90,9 @@
           <h2 class="prompt">{{ s.prompt }}</h2>
           <app-hazard-hunt [data]="asHunt(s)" (done)="huntDone(s, $event)" />
           @if (busy() && !hunt()) { <p class="center muted">Calificando…</p> }
+          @if (!busy() && !hunt() && pendingHunt) {
+            <button class="cta" (click)="huntDone(pendingHunt.s, pendingHunt.ev)"><app-icon name="retry" [size]="18" /> Reintentar envío</button>
+          }
           @if (hunt(); as h) {
             <section class="score-card" [class.full]="h.points === h.maxPoints">
               <div class="big-num">{{ h.found }}<small>/{{ h.total }}</small></div>
@@ -160,7 +163,12 @@
           <div class="pct">{{ r.percent }}%</div>
           <h1>{{ r.passed ? '¡Aprobaste!' : 'Aún no alcanzas la nota' }}</h1>
           <p>{{ r.score }} de {{ r.maxScore }} puntos · se necesita {{ r.threshold }}%</p>
+          @if (justFixed(); as z) { <p class="fixed-msg"><app-icon name="check" [size]="16" /> Arreglaste la zona {{ z.name }} de tu planta</p> }
         </section>
+
+        @if (plant(); as p) {
+          <section class="panel noprint"><app-plant-map [plant]="p" /></section>
+        }
 
         <section class="panel noprint">
           <div class="panel-h">
