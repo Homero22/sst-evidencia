@@ -1,0 +1,217 @@
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { randomBytes } from 'crypto';
+import { Repository } from 'typeorm';
+import { AttemptAnswer } from '../entities/attempt-answer.entity';
+import { Attempt } from '../entities/attempt.entity';
+import { AuditEvent } from '../entities/audit-event.entity';
+import { Certificate } from '../entities/certificate.entity';
+import { Organization } from '../entities/organization.entity';
+import { Scenario } from '../entities/scenario.entity';
+import { Training } from '../entities/training.entity';
+import { Worker } from '../entities/worker.entity';
+import { isValidCedula } from './cedula';
+import { AnswerDto, CreateTrainingDto, HuntDto, StartDto } from './dto';
+import { HuntContent } from './hunt-template';
+import { toScenarioRows } from './template';
+import { TEMPLATES } from './templates';
+
+type Opt = { id: string; label: string; points: number; feedback: string };
+type Content = { icon?: string; hazard?: string; prompt: string; options: Opt[] };
+
+const maskName = (n: string) => n.trim().split(/\s+/).map((w) => w[0] + '*'.repeat(Math.max(w.length - 1, 2))).join(' ');
+const LEVELS: Record<number, string> = { 10: 'Eliminación', 7: 'Sustitución', 6: 'Ingeniería', 4: 'Administrativo', 2: 'EPP' };
+const shuffle = <T,>(a: T[]) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const csv = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+
+@Injectable()
+export class TrainingService {
+  constructor(
+    @InjectRepository(Training) private trainings: Repository<Training>,
+    @InjectRepository(Scenario) private scenarios: Repository<Scenario>,
+    @InjectRepository(Worker) private workers: Repository<Worker>,
+    @InjectRepository(Attempt) private attempts: Repository<Attempt>,
+    @InjectRepository(AttemptAnswer) private answers: Repository<AttemptAnswer>,
+    @InjectRepository(Certificate) private certs: Repository<Certificate>,
+    @InjectRepository(AuditEvent) private audit: Repository<AuditEvent>,
+    @InjectRepository(Organization) private orgs: Repository<Organization>,
+  ) {}
+
+  private log(organizationId: string, type: string, attemptId: string | null, payload: Record<string, unknown> = {}) {
+    return this.audit.save(this.audit.create({ organizationId, type, attemptId, payload }));
+  }
+
+  // ---------- técnico ----------
+  async create(orgId: string, userId: string, dto: CreateTrainingDto) {
+    const tpl = TEMPLATES[dto.template ?? 'cazador-peligros'];
+    const t = await this.trainings.save(this.trainings.create({
+      organizationId: orgId, createdByUserId: userId, title: dto.title,
+      topic: tpl.topic, legalBasis: null, durationMinutes: tpl.durationMinutes,
+      passThresholdPct: dto.passThresholdPct ?? 70,
+      accessToken: randomBytes(9).toString('base64url'),
+    }));
+    await this.scenarios.save(toScenarioRows(tpl.defs).map((r) => this.scenarios.create({ ...r, trainingId: t.id })));
+    return t;
+  }
+
+  list(orgId: string) {
+    return this.trainings.find({ where: { organizationId: orgId }, order: { createdAt: 'DESC' } });
+  }
+
+  async exportCsv(orgId: string) {
+    const rows: any[] = await this.attempts.manager.query(
+      `SELECT t.topic, t."durationMinutes", a."completedAt", w.cedula, w."fullName", a.score, a."maxScore", a.status, c.code
+         FROM attempts a JOIN trainings t ON t.id = a."trainingId" JOIN workers w ON w.id = a."workerId"
+         LEFT JOIN certificates c ON c."attemptId" = a.id
+        WHERE a."organizationId" = $1 AND a.status <> 'in_progress' ORDER BY a."completedAt" DESC`, [orgId]);
+    const head = ['Tema', 'Horas', 'Fecha', 'Cédula', 'Nombre', 'Nota', 'Estado', 'Certificado'];
+    const lines = rows.map((r) => [
+      r.topic, (r.durationMinutes / 60).toFixed(2), new Date(r.completedAt).toISOString().slice(0, 10), r.cedula, r.fullName,
+      `${r.score}/${r.maxScore}`, r.status === 'passed' ? 'Aprobado' : 'No aprobado', r.code ?? '',
+    ].map(csv).join(','));
+    return '﻿' + [head.map(csv).join(','), ...lines].join('\n');
+  }
+
+  // ---------- trabajador (público) ----------
+  private async byToken(token: string) {
+    const t = await this.trainings.findOne({ where: { accessToken: token, active: true } });
+    if (!t) throw new NotFoundException('Capacitación no encontrada');
+    return t;
+  }
+
+  async info(token: string) {
+    const t = await this.byToken(token);
+    const org = await this.orgs.findOneByOrFail({ id: t.organizationId });
+    return { title: t.title, topic: t.topic, durationMinutes: t.durationMinutes, organization: org.name };
+  }
+
+  async start(token: string, dto: StartDto, meta: { ip?: string; ua?: string }) {
+    if (!dto.consent) throw new BadRequestException('Se requiere el consentimiento de datos');
+    if (!isValidCedula(dto.cedula)) throw new BadRequestException('Cédula inválida');
+    const t = await this.byToken(token);
+    let w = await this.workers.findOne({ where: { organizationId: t.organizationId, cedula: dto.cedula } });
+    w = await this.workers.save(w ? { ...w, fullName: dto.fullName.trim() } : this.workers.create({
+      organizationId: t.organizationId, cedula: dto.cedula, fullName: dto.fullName.trim() }));
+    const a = await this.attempts.save(this.attempts.create({
+      organizationId: t.organizationId, trainingId: t.id, workerId: w.id, consentAt: new Date(),
+      ip: meta.ip ?? null, userAgent: meta.ua?.slice(0, 250) ?? null,
+    }));
+    await this.log(t.organizationId, 'attempt_started', a.id, { workerId: w.id, trainingId: t.id });
+    const sc = await this.scenarios.find({ where: { trainingId: t.id }, order: { position: 'ASC' } });
+    return {
+      attemptId: a.id,
+      scenarios: sc.map((s) => {
+        if (s.kind === 'hazard_hunt') {
+          const h = s.content as unknown as HuntContent;
+          // Las posiciones van al celular para dar respuesta inmediata; la nota se recalcula en el servidor (hunt()).
+          return { id: s.id, kind: s.kind, title: s.title, prompt: h.prompt, scene: h.scene, width: h.width, height: h.height,
+            timeLimitSec: h.timeLimitSec, freeFalseAlarms: h.freeFalseAlarms, hitMargin: h.hitMargin,
+            hotspots: h.hotspots.map(({ id, x, y, r, label }) => ({ id, x, y, r, label })) };
+        }
+        const c = s.content as unknown as Content;
+        return { id: s.id, kind: s.kind, title: s.title, icon: c.icon, hazard: c.hazard, prompt: c.prompt,
+          options: shuffle(c.options.map((o) => ({ id: o.id, label: o.label }))) };
+      }),
+    };
+  }
+
+  private async openAttempt(id: string) {
+    const a = await this.attempts.findOne({ where: { id } });
+    if (!a) throw new NotFoundException('Intento no encontrado');
+    if (a.status !== 'in_progress') throw new ConflictException('El intento ya terminó');
+    return a;
+  }
+
+  async answer(attemptId: string, dto: AnswerDto) {
+    const a = await this.openAttempt(attemptId);
+    const s = await this.scenarios.findOne({ where: { id: dto.scenarioId, trainingId: a.trainingId } });
+    if (!s) throw new NotFoundException('Escenario no encontrado');
+    if (s.kind === 'hazard_hunt') throw new BadRequestException('Este escenario se responde con /hunt');
+    const c = s.content as unknown as Content;
+    const opt = c.options.find((o) => o.id === dto.optionId);
+    if (!opt) throw new BadRequestException('Opción inválida');
+    if (await this.answers.exist({ where: { attemptId, scenarioId: s.id } })) throw new ConflictException('Ya respondida');
+    const correct = opt.points === s.maxPoints;
+    await this.answers.save(this.answers.create({
+      attemptId, scenarioId: s.id, answer: { optionId: opt.id, label: opt.label }, points: opt.points, correct, elapsedMs: dto.elapsedMs }));
+    await this.log(a.organizationId, 'answered', attemptId, { scenarioId: s.id, optionId: opt.id, points: opt.points });
+    const best = c.options.find((o) => o.points === s.maxPoints)!;
+    const ladder = s.kind === 'game'
+      ? [...c.options].sort((x, y) => y.points - x.points).map((o) => ({ id: o.id, level: LEVELS[o.points], points: o.points }))
+      : null;
+    return { points: opt.points, maxPoints: s.maxPoints, correct, feedback: opt.feedback, best: correct ? null : { label: best.label }, ladder };
+  }
+
+  /** Califica la búsqueda a partir de los toques crudos (no confía en la nota del celular). */
+  async hunt(attemptId: string, dto: HuntDto) {
+    const a = await this.openAttempt(attemptId);
+    const s = await this.scenarios.findOne({ where: { id: dto.scenarioId, trainingId: a.trainingId, kind: 'hazard_hunt' } });
+    if (!s) throw new NotFoundException('Escenario no encontrado');
+    if (await this.answers.exist({ where: { attemptId, scenarioId: s.id } })) throw new ConflictException('Ya respondida');
+    const c = s.content as unknown as HuntContent;
+    const limitMs = c.timeLimitSec * 1000;
+    if (dto.durationMs < 3000) throw new BadRequestException('Duración demasiado corta');
+
+    const found = new Set<string>();
+    let falseAlarms = 0;
+    let last = -1;
+    for (const tap of dto.taps) {
+      if (tap.t < last) throw new BadRequestException('Secuencia de toques inválida');
+      last = tap.t;
+      if (tap.t > limitMs + 2000) break; // toques después del tiempo no cuentan
+      const h = c.hotspots.find((z) => Math.hypot(z.x - tap.x, z.y - tap.y) <= z.r + c.hitMargin);
+      if (h) found.add(h.id);
+      else falseAlarms++;
+    }
+    const penalty = Math.max(0, falseAlarms - c.freeFalseAlarms);
+    const points = Math.max(0, found.size - penalty);
+    const missed = c.hotspots.filter((h) => !found.has(h.id)).map((h) => h.id);
+    const correct = missed.length === 0 && penalty === 0;
+    await this.answers.save(this.answers.create({
+      attemptId, scenarioId: s.id, points, correct, elapsedMs: Math.min(dto.durationMs, limitMs),
+      answer: { found: [...found], missed, falseAlarms, penalty, taps: dto.taps, durationMs: dto.durationMs },
+    }));
+    await this.log(a.organizationId, 'hunt_completed', attemptId, { scenarioId: s.id, found: found.size, missed, falseAlarms });
+    return {
+      found: found.size, total: c.hotspots.length, falseAlarms, freeFalseAlarms: c.freeFalseAlarms, penalty,
+      points, maxPoints: s.maxPoints,
+      hazards: c.hotspots.map((h) => ({ id: h.id, label: h.label, type: h.type, why: h.why, found: found.has(h.id) })),
+    };
+  }
+
+  async finish(attemptId: string) {
+    const a = await this.openAttempt(attemptId);
+    const t = await this.trainings.findOneByOrFail({ id: a.trainingId });
+    const sc = await this.scenarios.find({ where: { trainingId: t.id } });
+    const ans = await this.answers.find({ where: { attemptId } });
+    if (ans.length < sc.length) throw new BadRequestException('Faltan escenarios por responder');
+    const score = ans.reduce((n, x) => n + x.points, 0);
+    const maxScore = sc.reduce((n, x) => n + x.maxPoints, 0);
+    const passed = (score / maxScore) * 100 >= t.passThresholdPct;
+    a.status = passed ? 'passed' : 'failed';
+    a.score = score; a.maxScore = maxScore; a.completedAt = new Date();
+    await this.attempts.save(a);
+    await this.log(a.organizationId, 'attempt_completed', attemptId, { score, maxScore, passed });
+    let code: string | null = null;
+    if (passed) {
+      const raw = randomBytes(6).toString('hex').toUpperCase();
+      code = `${raw.slice(0, 4)}-${raw.slice(4, 8)}-${raw.slice(8)}`;
+      await this.certs.save(this.certs.create({ organizationId: a.organizationId, attemptId, code }));
+      await this.log(a.organizationId, 'certificate_issued', attemptId, { code });
+    }
+    return { passed, score, maxScore, percent: Math.round((score / maxScore) * 100), threshold: t.passThresholdPct,
+      completedAt: a.completedAt, certificateCode: code };
+  }
+
+  async verify(code: string) {
+    const c = await this.certs.findOne({ where: { code: code.toUpperCase() } });
+    if (!c) throw new NotFoundException('Certificado no válido');
+    const a = await this.attempts.findOneByOrFail({ id: c.attemptId });
+    const [t, w, org] = await Promise.all([
+      this.trainings.findOneByOrFail({ id: a.trainingId }), this.workers.findOneByOrFail({ id: a.workerId }),
+      this.orgs.findOneByOrFail({ id: a.organizationId }),
+    ]);
+    return { valid: true, code: c.code, worker: maskName(w.fullName), topic: t.topic, organization: org.name,
+      durationMinutes: t.durationMinutes, completedAt: a.completedAt, score: a.score, maxScore: a.maxScore };
+  }
+}
