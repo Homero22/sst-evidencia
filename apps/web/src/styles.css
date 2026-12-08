@@ -1,1 +1,108 @@
-/* You can add global styles to this file, and also import other style files */
+/*
+ * Tema del panel. Solo 3 colores de marca + neutros (grises).
+ * Cualquier tinte se deriva de estos tres con color-mix; no se agregan colores nuevos.
+ */
+:root {
+  --primary: #1f3a5f;    /* acciones principales, navegación activa, aprobado */
+  --secondary: #5c7690;  /* acciones secundarias, información */
+  --tertiary: #c08a2e;   /* atención: no aprobado, inactivo, avisos */
+
+  --primary-soft: color-mix(in srgb, var(--primary) 10%, white);
+  --secondary-soft: color-mix(in srgb, var(--secondary) 12%, white);
+  --tertiary-soft: color-mix(in srgb, var(--tertiary) 14%, white);
+
+  --bg: #f4f5f7;
+  --surface: #ffffff;
+  --border: #e1e4e8;
+  --border-strong: #c9ced6;
+  --text: #1c2430;
+  --muted: #6b7380;
+
+  --radius: 8px;
+  --shadow: 0 1px 2px rgba(16, 24, 40, .06), 0 1px 3px rgba(16, 24, 40, .08);
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { font-family: var(--font); font-size: 14px; color: var(--text); background: var(--bg); -webkit-font-smoothing: antialiased; }
+a { color: var(--primary); text-decoration: none; }
+a:hover { text-decoration: underline; }
+h1, h2, h3 { margin: 0; font-weight: 600; letter-spacing: -.01em; }
+.muted { color: var(--muted); }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.nowrap { white-space: nowrap; }
+.right { text-align: right; }
+
+/* Botones */
+.btn { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px; border-radius: var(--radius);
+  border: 1px solid transparent; font: inherit; font-weight: 500; cursor: pointer; white-space: nowrap; background: none; color: var(--text); }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+.btn-primary { background: var(--primary); color: #fff; }
+.btn-primary:hover:not(:disabled) { background: color-mix(in srgb, var(--primary) 88%, black); }
+.btn-secondary { background: var(--surface); border-color: var(--border-strong); color: var(--text); }
+.btn-secondary:hover:not(:disabled) { background: var(--bg); }
+.btn-ghost:hover:not(:disabled) { background: var(--bg); }
+.btn-danger { background: var(--surface); border-color: var(--tertiary); color: color-mix(in srgb, var(--tertiary) 75%, black); }
+.btn-sm { height: 30px; padding: 0 10px; font-size: 13px; }
+.btn-icon { width: 32px; height: 32px; padding: 0; justify-content: center; color: var(--muted); }
+.btn-icon:hover:not(:disabled) { background: var(--bg); color: var(--primary); }
+.btn-block { width: 100%; justify-content: center; }
+
+/* Formularios */
+.input, .select { height: 36px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: var(--radius);
+  font: inherit; color: var(--text); background: var(--surface); min-width: 0; }
+.input:focus, .select:focus, .btn:focus-visible { outline: 2px solid color-mix(in srgb, var(--primary) 35%, transparent); outline-offset: 1px; }
+.field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+.field > span { font-size: 13px; font-weight: 500; }
+.field .hint { font-size: 12px; color: var(--muted); }
+.error-text { color: color-mix(in srgb, var(--tertiary) 70%, black); font-size: 13px; }
+
+/* Tarjetas y KPIs */
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
+.card-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--border); }
+.card-header h2 { font-size: 15px; }
+.card-body { padding: 16px; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.kpi { padding: 16px; }
+.kpi .label { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; }
+.kpi .value { font-size: 26px; font-weight: 600; margin-top: 6px; }
+.grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; }
+
+/* Barra de filtros */
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--border); }
+.toolbar .spacer { flex: 1; }
+
+/* Tablas */
+.table-wrap { overflow-x: auto; }
+table.table { width: 100%; border-collapse: collapse; }
+.table th { text-align: left; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; color: var(--muted);
+  padding: 10px 16px; background: color-mix(in srgb, var(--bg) 60%, white); border-bottom: 1px solid var(--border); white-space: nowrap; }
+.table td { padding: 11px 16px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+.table tbody tr:hover { background: color-mix(in srgb, var(--primary) 3%, white); }
+.table tbody tr:last-child td { border-bottom: 0; }
+.table .actions { text-align: right; white-space: nowrap; width: 1%; }
+.sort-btn { display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; padding: 0; font: inherit; color: inherit;
+  text-transform: inherit; letter-spacing: inherit; cursor: pointer; }
+.sort-btn:hover { color: var(--text); }
+
+/* Insignias de estado */
+.badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 500; white-space: nowrap; border: 1px solid transparent; }
+.badge-primary { background: var(--primary-soft); color: var(--primary); }
+.badge-secondary { background: var(--secondary-soft); color: color-mix(in srgb, var(--secondary) 75%, black); }
+.badge-tertiary { background: var(--tertiary-soft); color: color-mix(in srgb, var(--tertiary) 70%, black); }
+.badge-neutral { background: var(--surface); border-color: var(--border-strong); color: var(--muted); }
+
+/* Diálogos (elemento nativo <dialog>) */
+dialog.dialog { border: 0; border-radius: 12px; padding: 0; width: min(520px, calc(100vw - 32px)); box-shadow: 0 20px 48px rgba(16, 24, 40, .22); color: var(--text); }
+dialog.dialog.wide { width: min(860px, calc(100vw - 32px)); }
+dialog.dialog::backdrop { background: rgba(28, 36, 48, .45); }
+.dialog-header { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; border-bottom: 1px solid var(--border); }
+.dialog-header h2 { font-size: 16px; }
+.dialog-body { padding: 20px; max-height: 70vh; overflow: auto; }
+.dialog-footer { display: flex; justify-content: flex-end; gap: 8px; padding: 14px 20px; border-top: 1px solid var(--border); background: var(--bg); border-radius: 0 0 12px 12px; }
+
+/* Listas de definición (detalles) */
+.dl { display: grid; grid-template-columns: max-content 1fr; gap: 8px 20px; margin: 0; }
+.dl dt { color: var(--muted); }
+.dl dd { margin: 0; }

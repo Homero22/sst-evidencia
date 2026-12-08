@@ -1,0 +1,72 @@
+<app-page-header title="Capacitaciones" subtitle="Crea capacitaciones y comparte su enlace o QR con tus trabajadores">
+  <button class="btn btn-primary" (click)="form().openCreate()"><app-icon name="plus" [size]="16" /> Nueva capacitación</button>
+</app-page-header>
+
+<section class="card">
+  <div class="toolbar">
+    <app-search-input placeholder="Buscar por nombre o tema" [value]="state.q()" (changed)="state.search($event)" />
+    <select class="select" aria-label="Estado" [value]="state.filters()['status'] ?? ''" (change)="state.setFilter('status', $any($event.target).value)">
+      <option value="">Todos los estados</option>
+      <option value="active">Activas</option>
+      <option value="inactive">Inactivas</option>
+    </select>
+    <select class="select" aria-label="Tipo" [value]="state.filters()['topic'] ?? ''" (change)="state.setFilter('topic', $any($event.target).value)">
+      <option value="">Todos los tipos</option>
+      @for (t of templates; track t.value) { <option [value]="t.topic">{{ t.label }}</option> }
+    </select>
+    @if (state.hasFilters()) { <button class="btn btn-ghost btn-sm" (click)="state.clear()"><app-icon name="close" [size]="14" /> Limpiar</button> }
+    <span class="spacer"></span>
+    <button class="btn btn-icon" (click)="data.reload()" aria-label="Actualizar" title="Actualizar"><app-icon name="refresh" /></button>
+  </div>
+
+  <div class="table-wrap">
+    <table class="table">
+      <thead>
+        <tr>
+          <th><button class="sort-btn" (click)="state.toggleSort('title')">Nombre <app-icon [name]="state.sortIcon('title')" [size]="14" /></button></th>
+          <th>Tipo</th>
+          <th>Estado</th>
+          <th class="right"><button class="sort-btn" (click)="state.toggleSort('attempts')">Intentos <app-icon [name]="state.sortIcon('attempts')" [size]="14" /></button></th>
+          <th class="right">Aprobados</th>
+          <th><button class="sort-btn" (click)="state.toggleSort('createdAt')">Creada <app-icon [name]="state.sortIcon('createdAt')" [size]="14" /></button></th>
+          <th class="actions">Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (t of data.value()?.items ?? []; track t.id) {
+          <tr>
+            <td><a [routerLink]="[t.id]"><strong>{{ t.title }}</strong></a><div class="muted">Aprueba con {{ t.passThresholdPct }}%</div></td>
+            <td>{{ t.topic }}</td>
+            <td><span class="badge" [class]="t.active ? 'badge-primary' : 'badge-neutral'">{{ t.active ? 'Activa' : 'Inactiva' }}</span></td>
+            <td class="right">{{ t.attempts }}</td>
+            <td class="right">{{ t.passed }}</td>
+            <td class="nowrap">{{ t.createdAt | date: 'dd/MM/yyyy' }}</td>
+            <td class="actions">
+              <button class="btn btn-icon" title="Ver detalle" aria-label="Ver detalle" [routerLink]="[t.id]"><app-icon name="eye" /></button>
+              <button class="btn btn-icon" title="Copiar enlace" aria-label="Copiar enlace" (click)="copy(t)"><app-icon name="link" /></button>
+              <button class="btn btn-icon" title="Código QR" aria-label="Código QR" (click)="qr().open(t)"><app-icon name="qr" /></button>
+              <button class="btn btn-icon" title="Editar" aria-label="Editar" (click)="form().openEdit(t)"><app-icon name="edit" /></button>
+              <button class="btn btn-icon" [title]="t.active ? 'Desactivar' : 'Activar'" [attr.aria-label]="t.active ? 'Desactivar' : 'Activar'" (click)="toggle(t)"><app-icon name="power" /></button>
+              <button class="btn btn-icon" title="Eliminar" aria-label="Eliminar" (click)="remove(t)"><app-icon name="trash" /></button>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+    @if (data.isLoading() && !data.value()) { <p class="muted" style="padding: 16px">Cargando…</p> }
+    @if (data.value()?.total === 0) {
+      @if (state.hasFilters()) {
+        <app-empty-state title="Sin coincidencias" text="Prueba con otra búsqueda o limpia los filtros." />
+      } @else {
+        <app-empty-state icon="trainings" title="Aún no tienes capacitaciones" text="Crea la primera y comparte su QR con tus trabajadores.">
+          <button class="btn btn-primary" (click)="form().openCreate()"><app-icon name="plus" [size]="16" /> Nueva capacitación</button>
+        </app-empty-state>
+      }
+    }
+  </div>
+  <app-paginator [total]="data.value()?.total ?? 0" [page]="state.page()" [pageSize]="state.pageSize()"
+    (pageChange)="state.page.set($event)" (sizeChange)="state.pageSize.set($event); state.page.set(1)" />
+</section>
+
+<app-training-form-dialog (saved)="form().editId() ? data.reload() : created($event)" />
+<app-qr-dialog />

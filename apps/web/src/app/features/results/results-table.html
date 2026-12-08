@@ -1,0 +1,73 @@
+<section class="card">
+  <div class="toolbar">
+    <app-search-input placeholder="Buscar por nombre, cédula o certificado" [value]="state.q()" (changed)="state.search($event)" />
+    @if (!trainingId()) {
+      <select class="select" aria-label="Capacitación" (change)="state.setFilter('trainingId', $any($event.target).value)">
+        <option value="">Todas las capacitaciones</option>
+        @for (t of trainings.value()?.items ?? []; track t.id) { <option [value]="t.id" [selected]="t.id === state.filters()['trainingId']">{{ t.title }}</option> }
+      </select>
+    }
+    <select class="select" aria-label="Estado" [value]="state.filters()['status'] ?? ''" (change)="state.setFilter('status', $any($event.target).value)">
+      <option value="">Todos los estados</option>
+      <option value="passed">Aprobado</option>
+      <option value="failed">No aprobado</option>
+      <option value="in_progress">En curso</option>
+    </select>
+    <label class="date"><span class="muted">Desde</span>
+      <input class="input" type="date" [value]="state.filters()['from'] ?? ''" (change)="state.setFilter('from', $any($event.target).value)" /></label>
+    <label class="date"><span class="muted">Hasta</span>
+      <input class="input" type="date" [value]="state.filters()['to'] ?? ''" (change)="state.setFilter('to', $any($event.target).value)" /></label>
+    @if (activeWorker()) {
+      <span class="badge badge-secondary">Trabajador: {{ workerName() ?? '…' }}
+        <button class="btn btn-icon chip-x" (click)="clearWorker()" aria-label="Quitar filtro de trabajador"><app-icon name="close" [size]="12" /></button></span>
+    }
+    @if (state.hasFilters()) { <button class="btn btn-ghost btn-sm" (click)="state.clear()"><app-icon name="close" [size]="14" /> Limpiar</button> }
+    <span class="spacer"></span>
+    <button class="btn btn-icon" (click)="data.reload()" aria-label="Actualizar" title="Actualizar"><app-icon name="refresh" /></button>
+    <button class="btn btn-secondary btn-sm" (click)="exportCsv()"><app-icon name="download" [size]="16" /> Exportar CSV</button>
+  </div>
+
+  <div class="table-wrap">
+    <table class="table">
+      <thead>
+        <tr>
+          <th><button class="sort-btn" (click)="state.toggleSort('worker')">Trabajador <app-icon [name]="state.sortIcon('worker')" [size]="14" /></button></th>
+          @if (!trainingId()) {
+            <th><button class="sort-btn" (click)="state.toggleSort('training')">Capacitación <app-icon [name]="state.sortIcon('training')" [size]="14" /></button></th>
+          }
+          <th>Estado</th>
+          <th class="right"><button class="sort-btn" (click)="state.toggleSort('score')">Nota <app-icon [name]="state.sortIcon('score')" [size]="14" /></button></th>
+          <th><button class="sort-btn" (click)="state.toggleSort('startedAt')">Fecha <app-icon [name]="state.sortIcon('startedAt')" [size]="14" /></button></th>
+          <th>Certificado</th>
+          <th class="actions">Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (r of data.value()?.items ?? []; track r.id) {
+          <tr>
+            <td><strong>{{ r.workerName }}</strong><div class="muted">C.I. {{ r.cedula }}</div></td>
+            @if (!trainingId()) { <td>{{ r.trainingTitle }}<div class="muted">{{ r.topic }}</div></td> }
+            <td><span class="badge" [class]="status[r.status].badge">{{ status[r.status].label }}</span></td>
+            <td class="right nowrap">{{ r.pct === null ? '—' : r.pct + '%' }}</td>
+            <td class="nowrap">{{ r.startedAt | date: 'dd/MM/yyyy HH:mm' }}</td>
+            <td class="mono">{{ r.certificateCode ?? '—' }}</td>
+            <td class="actions">
+              <button class="btn btn-icon" title="Ver detalle" aria-label="Ver detalle" (click)="detail().open(r.id)"><app-icon name="eye" /></button>
+              @if (r.certificateCode) {
+                <a class="btn btn-icon" title="Verificar certificado" aria-label="Verificar certificado" [href]="'/v/' + r.certificateCode" target="_blank"><app-icon name="external" /></a>
+              }
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+    @if (data.isLoading() && !data.value()) { <p class="muted" style="padding: 16px">Cargando…</p> }
+    @if (data.value()?.total === 0) {
+      <app-empty-state icon="results" [title]="state.hasFilters() ? 'Sin coincidencias' : 'Aún no hay resultados'"
+        [text]="state.hasFilters() ? 'Prueba con otra búsqueda o limpia los filtros.' : 'Aparecerán cuando los trabajadores realicen la capacitación.'" />
+    }
+  </div>
+  <app-paginator [total]="data.value()?.total ?? 0" [page]="state.page()" [pageSize]="state.pageSize()"
+    (pageChange)="state.page.set($event)" (sizeChange)="state.pageSize.set($event); state.page.set(1)" />
+</section>
+<app-attempt-dialog />

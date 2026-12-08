@@ -1,0 +1,57 @@
+<app-page-header title="Resumen" subtitle="Indicadores de capacitación de tu empresa">
+  <a class="btn btn-secondary" routerLink="/app/resultados"><app-icon name="results" [size]="16" /> Ver resultados</a>
+  <a class="btn btn-primary" routerLink="/app/capacitaciones" [queryParams]="{ nueva: 1 }"><app-icon name="plus" [size]="16" /> Nueva capacitación</a>
+</app-page-header>
+
+@if (stats.value(); as s) {
+  <div class="kpis">
+    <div class="card kpi"><div class="label"><app-icon name="workers" [size]="16" /> Trabajadores capacitados</div><div class="value">{{ s.workers }}</div></div>
+    <div class="card kpi"><div class="label"><app-icon name="results" [size]="16" /> Intentos</div><div class="value">{{ s.attempts }}</div></div>
+    <div class="card kpi"><div class="label"><app-icon name="check" [size]="16" /> Tasa de aprobación</div><div class="value">{{ s.passRate === null ? '—' : s.passRate + '%' }}</div></div>
+    <div class="card kpi"><div class="label"><app-icon name="certificates" [size]="16" /> Certificados emitidos</div><div class="value">{{ certs.value()?.total ?? '—' }}</div></div>
+  </div>
+
+  <div class="grid-2">
+    <section class="card">
+      <div class="card-header"><h2>Peligros que más se pasan por alto</h2><span class="muted">{{ s.hunts }} partidas</span></div>
+      @if (s.missedHazards.length) {
+        <div class="table-wrap">
+          <table class="table">
+            <tbody>
+              @for (m of s.missedHazards; track m.label) {
+                <tr><td>{{ m.label }}</td><td class="pct"><div class="bar"><div [style.width.%]="m.pct"></div></div></td><td class="right nowrap">{{ m.pct }}%</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <app-empty-state icon="alert" title="Sin datos aún" text="Aparecerán cuando tus trabajadores jueguen Cazador de peligros." />
+      }
+    </section>
+
+    <section class="card">
+      <div class="card-header"><h2>Últimos resultados</h2><a routerLink="/app/resultados">Ver todos</a></div>
+      @if (recent.value()?.items?.length) {
+        <div class="table-wrap">
+          <table class="table">
+            <tbody>
+              @for (r of recent.value()!.items; track r.id) {
+                <tr>
+                  <td><strong>{{ r.workerName }}</strong><div class="muted">{{ r.trainingTitle }}</div></td>
+                  <td><span class="badge" [class]="status[r.status].badge">{{ status[r.status].label }}</span></td>
+                  <td class="right muted nowrap">{{ r.startedAt | date: 'dd/MM/yyyy HH:mm' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <app-empty-state icon="results" title="Sin resultados" text="Comparte el enlace de una capacitación con tus trabajadores." />
+      }
+    </section>
+  </div>
+} @else if (stats.isLoading()) {
+  <p class="muted">Cargando…</p>
+} @else if (stats.error()) {
+  <app-empty-state icon="alert" title="No se pudieron cargar los indicadores" />
+}

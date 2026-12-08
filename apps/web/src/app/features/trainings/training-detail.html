@@ -1,0 +1,43 @@
+<a class="back" routerLink="/app/capacitaciones"><app-icon name="prev" [size]="16" /> Capacitaciones</a>
+
+@if (t.value(); as t) {
+  <app-page-header [title]="t.title" [subtitle]="t.topic + ' · creada el ' + (t.createdAt | date: 'dd/MM/yyyy')">
+    <span class="badge" [class]="t.active ? 'badge-primary' : 'badge-neutral'">{{ t.active ? 'Activa' : 'Inactiva' }}</span>
+    <button class="btn btn-secondary" (click)="form().openEdit(t)"><app-icon name="edit" [size]="16" /> Editar</button>
+    <button class="btn btn-secondary" (click)="toggle(t)"><app-icon name="power" [size]="16" /> {{ t.active ? 'Desactivar' : 'Activar' }}</button>
+  </app-page-header>
+
+  <div class="kpis">
+    <div class="card kpi"><div class="label"><app-icon name="workers" [size]="16" /> Trabajadores</div><div class="value">{{ t.workers }}</div></div>
+    <div class="card kpi"><div class="label"><app-icon name="results" [size]="16" /> Intentos</div><div class="value">{{ t.attempts }}</div></div>
+    <div class="card kpi"><div class="label"><app-icon name="check" [size]="16" /> Aprobados</div><div class="value">{{ t.passed }}</div></div>
+    <div class="card kpi"><div class="label"><app-icon name="certificates" [size]="16" /> Aprobación</div><div class="value">{{ pct(t.passed, t.passed + t.failed) }}</div></div>
+  </div>
+
+  <section class="card">
+    <div class="card-header"><h2>Compartir con trabajadores</h2></div>
+    <div class="card-body share">
+      @if (qr()) { <img [src]="qr()" alt="Código QR de la capacitación" /> }
+      <div>
+        @if (!t.active) { <p class="error-text">La capacitación está inactiva: el enlace no funciona hasta activarla.</p> }
+        <p class="muted">Imprime el QR o envía el enlace. El trabajador entra desde su celular con su cédula, sin instalar nada.</p>
+        <div class="link">
+          <input class="input mono" [value]="link()" readonly aria-label="Enlace de la capacitación" />
+          <button class="btn btn-secondary" (click)="copy()"><app-icon name="copy" [size]="16" /> Copiar</button>
+        </div>
+        <button class="btn btn-ghost btn-sm" (click)="qrDialog().open(t)"><app-icon name="qr" [size]="16" /> Ampliar y descargar QR</button>
+        <p class="muted">Aprueba con {{ t.passThresholdPct }}% · {{ t.scenarios }} escenario(s) · ~{{ t.durationMinutes }} min</p>
+      </div>
+    </div>
+  </section>
+
+  <h2 class="section">Resultados de esta capacitación</h2>
+  <app-results-table [trainingId]="t.id" />
+} @else if (t.error()) {
+  <app-empty-state icon="alert" title="Capacitación no encontrada" text="No existe o no pertenece a tu empresa." />
+} @else {
+  <p class="muted">Cargando…</p>
+}
+
+<app-qr-dialog />
+<app-training-form-dialog (saved)="t.reload()" />

@@ -1,0 +1,73 @@
+<aside class="sidebar" [class.open]="menuOpen()">
+  <div class="brand">
+    <app-icon name="logo" [size]="22" />
+    <span>SST Evidencia</span>
+  </div>
+  <nav>
+    @for (item of nav; track item.path) {
+      <a [routerLink]="item.path" routerLinkActive="active" (click)="menuOpen.set(false)">
+        <app-icon [name]="item.icon" />
+        <span>{{ item.label }}</span>
+      </a>
+    }
+  </nav>
+  <div class="org">
+    <app-icon name="organization" [size]="16" />
+    <span>{{ auth.me()?.organization?.name ?? '…' }}</span>
+  </div>
+</aside>
+@if (menuOpen()) { <div class="scrim" (click)="menuOpen.set(false)"></div> }
+
+<div class="main">
+  <header class="topbar">
+    <button class="btn btn-icon menu-btn" (click)="menuOpen.set(true)" aria-label="Abrir menú"><app-icon name="menu" /></button>
+    <span class="org-top muted">{{ auth.me()?.organization?.name }}</span>
+    <div class="user">
+      <button class="user-btn" (click)="userMenu.set(!userMenu())" aria-haspopup="menu" [attr.aria-expanded]="userMenu()">
+        @if (auth.me()?.picture) {
+          <img [src]="auth.me()!.picture" alt="" referrerpolicy="no-referrer" />
+        } @else {
+          <span class="avatar">{{ initials() }}</span>
+        }
+        <span class="user-name">{{ auth.me()?.name || auth.me()?.email }}</span>
+      </button>
+      @if (userMenu()) {
+        <div class="menu" role="menu">
+          <div class="menu-head">
+            <strong>{{ auth.me()?.name || 'Usuario' }}</strong>
+            <span class="muted">{{ auth.me()?.email }}</span>
+          </div>
+          <button class="menu-item" role="menuitem" (click)="logout()"><app-icon name="logout" [size]="16" /> Cerrar sesión</button>
+        </div>
+      }
+    </div>
+  </header>
+  <main class="content" (click)="userMenu.set(false)">
+    <router-outlet />
+  </main>
+</div>
+
+<div class="toasts" aria-live="polite">
+  @for (t of toast.toasts(); track t.id) {
+    <div class="toast" [class.error]="t.kind === 'error'">
+      <app-icon [name]="t.kind === 'error' ? 'alert' : 'check'" [size]="16" />
+      <span>{{ t.text }}</span>
+      <button class="btn btn-icon" (click)="toast.dismiss(t.id)" aria-label="Cerrar"><app-icon name="close" [size]="14" /></button>
+    </div>
+  }
+</div>
+
+@if (confirm.current(); as c) {
+  <div class="confirm-scrim">
+    <div class="confirm card" role="alertdialog" aria-modal="true">
+      <div class="card-body">
+        <h2>{{ c.title }}</h2>
+        <p class="muted">{{ c.message }}</p>
+      </div>
+      <div class="dialog-footer">
+        <button class="btn btn-secondary" (click)="confirm.answer(false)">Cancelar</button>
+        <button class="btn" [class.btn-danger]="c.danger" [class.btn-primary]="!c.danger" (click)="confirm.answer(true)">{{ c.confirmText ?? 'Confirmar' }}</button>
+      </div>
+    </div>
+  </div>
+}

@@ -1,8 +1,9 @@
-import { Body, Controller, Get, Header, Param, Post, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { OrgId } from '../common/org-id.decorator';
 import { CurrentUser } from '../auth/current-user.decorator';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { AuthUser } from '../auth/jwt.strategy';
-import { AnswerDto, CreateTrainingDto, HuntDto, StartDto } from './dto';
+import { AnswerDto, CreateTrainingDto, HuntDto, StartDto, TrainingListQuery, UpdateTrainingDto } from './dto';
 import { TrainingService } from './training.service';
 
 @UseGuards(JwtAuthGuard)
@@ -10,9 +11,12 @@ import { TrainingService } from './training.service';
 export class TrainingController {
   constructor(private s: TrainingService) {}
   @Post() create(@CurrentUser() u: AuthUser, @Body() dto: CreateTrainingDto) { return this.s.create(u.organizationId, u.userId, dto); }
-  @Get() list(@CurrentUser() u: AuthUser) { return this.s.list(u.organizationId); }
-  @Get('export.csv') @Header('Content-Type', 'text/csv; charset=utf-8')
-  exportCsv(@CurrentUser() u: AuthUser) { return this.s.exportCsv(u.organizationId); }
+  @Get() list(@OrgId() org: string, @Query() q: TrainingListQuery) { return this.s.list(org, q); }
+  @Get(':id') detail(@OrgId() org: string, @Param('id', ParseUUIDPipe) id: string) { return this.s.detail(org, id); }
+  @Patch(':id') update(@OrgId() org: string, @Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateTrainingDto) {
+    return this.s.update(org, id, dto);
+  }
+  @Delete(':id') remove(@OrgId() org: string, @Param('id', ParseUUIDPipe) id: string) { return this.s.remove(org, id); }
 }
 
 @Controller('public')
@@ -23,8 +27,8 @@ export class PublicController {
   start(@Param('token') t: string, @Body() dto: StartDto, @Req() req: any) {
     return this.s.start(t, dto, { ip: req.ip, ua: req.headers['user-agent'] });
   }
-  @Post('attempts/:id/answer') answer(@Param('id') id: string, @Body() dto: AnswerDto) { return this.s.answer(id, dto); }
-  @Post('attempts/:id/hunt') hunt(@Param('id') id: string, @Body() dto: HuntDto) { return this.s.hunt(id, dto); }
-  @Post('attempts/:id/finish') finish(@Param('id') id: string) { return this.s.finish(id); }
+  @Post('attempts/:id/answer') answer(@Param('id', ParseUUIDPipe) id: string, @Body() dto: AnswerDto) { return this.s.answer(id, dto); }
+  @Post('attempts/:id/hunt') hunt(@Param('id', ParseUUIDPipe) id: string, @Body() dto: HuntDto) { return this.s.hunt(id, dto); }
+  @Post('attempts/:id/finish') finish(@Param('id', ParseUUIDPipe) id: string) { return this.s.finish(id); }
   @Get('certificates/:code') verify(@Param('code') c: string) { return this.s.verify(c); }
 }

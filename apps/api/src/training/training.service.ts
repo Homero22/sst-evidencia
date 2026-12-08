@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { Page, like, sortBy } from '../common/list-query';
 import { InjectRepository } from '@nestjs/typeorm';
 import { randomBytes } from 'crypto';
 import { Repository } from 'typeorm';
@@ -11,7 +12,7 @@ import { Scenario } from '../entities/scenario.entity';
 import { Training } from '../entities/training.entity';
 import { Worker } from '../entities/worker.entity';
 import { isValidCedula } from './cedula';
-import { AnswerDto, CreateTrainingDto, HuntDto, StartDto } from './dto';
+import { AnswerDto, CreateTrainingDto, HuntDto, StartDto, TrainingListQuery, UpdateTrainingDto } from './dto';
 import { HuntContent } from './hunt-template';
 import { toScenarioRows } from './template';
 import { TEMPLATES } from './templates';
@@ -22,7 +23,6 @@ type Content = { icon?: string; hazard?: string; prompt: string; options: Opt[] 
 const maskName = (n: string) => n.trim().split(/\s+/).map((w) => w[0] + '*'.repeat(Math.max(w.length - 1, 2))).join(' ');
 const LEVELS: Record<number, string> = { 10: 'Eliminación', 7: 'Sustitución', 6: 'Ingeniería', 4: 'Administrativo', 2: 'EPP' };
 const shuffle = <T,>(a: T[]) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-const csv = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
 
 @Injectable()
 export class TrainingService {
@@ -50,26 +50,70 @@ export class TrainingService {
       passThresholdPct: dto.passThresholdPct ?? 70,
       accessToken: randomBytes(9).toString('base64url'),
     }));
-    await this.scenarios.save(toScenarioRows(tpl.defs).map((r) => this.scenarios.create({ ...r, trainingId: t.id })));
+    await this.scenarios.save(toScenarioRows(tpl.defs).map((r) => this.scenarios.create({ ...r, organizationId: orgId, trainingId: t.id })));
     return t;
   }
 
-  list(orgId: string) {
-    return this.trainings.find({ where: { organizationId: orgId }, order: { createdAt: 'DESC' } });
+  /** Listado paginado de capacitaciones del cliente, con número de intentos y aprobados. */
+  async list(orgId: string, q: TrainingListQuery): Promise<Page<Record<string, unknown>>> {
+    const base = () => {
+      const qb = this.trainings.createQueryBuilder('t').where('t.organizationId = :org', { org: orgId });
+      if (q.q) qb.andWhere('(t.title ILIKE :q OR t.topic ILIKE :q)', { q: like(q.q) });
+      if (q.status) qb.andWhere('t.active = :act', { act: q.status === 'active' });
+      if (q.topic) qb.andWhere('t.topic = :topic', { topic: q.topic });
+      return qb;
+    };
+    const total = await base().getCount();
+    const order = sortBy({ createdAt: 't."createdAt"', title: 't.title', attempts: 'attempts' }, q.sort, 'createdAt');
+    const items = await base()
+      .leftJoin(Attempt, 'a', 'a."trainingId" = t.id AND a."organizationId" = t."organizationId"')
+      .select(['t.id AS id', 't.title AS title', 't.topic AS topic', 't."accessToken" AS "accessToken"', 't.active AS active',
+        't."passThresholdPct" AS "passThresholdPct"', 't."durationMinutes" AS "durationMinutes"', 't."createdAt" AS "createdAt"'])
+      .addSelect('count(a.id)::int', 'attempts')
+      .addSelect(`count(a.id) FILTER (WHERE a.status = 'passed')::int`, 'passed')
+      .groupBy('t.id')
+      .orderBy(order, q.dir === 'asc' ? 'ASC' : 'DESC')
+      .offset((q.page - 1) * q.pageSize).limit(q.pageSize)
+      .getRawMany();
+    return { items, total, page: q.page, pageSize: q.pageSize };
   }
 
-  async exportCsv(orgId: string) {
-    const rows: any[] = await this.attempts.manager.query(
-      `SELECT t.topic, t."durationMinutes", a."completedAt", w.cedula, w."fullName", a.score, a."maxScore", a.status, c.code
-         FROM attempts a JOIN trainings t ON t.id = a."trainingId" JOIN workers w ON w.id = a."workerId"
-         LEFT JOIN certificates c ON c."attemptId" = a.id
-        WHERE a."organizationId" = $1 AND a.status <> 'in_progress' ORDER BY a."completedAt" DESC`, [orgId]);
-    const head = ['Tema', 'Horas', 'Fecha', 'Cédula', 'Nombre', 'Nota', 'Estado', 'Certificado'];
-    const lines = rows.map((r) => [
-      r.topic, (r.durationMinutes / 60).toFixed(2), new Date(r.completedAt).toISOString().slice(0, 10), r.cedula, r.fullName,
-      `${r.score}/${r.maxScore}`, r.status === 'passed' ? 'Aprobado' : 'No aprobado', r.code ?? '',
-    ].map(csv).join(','));
-    return '﻿' + [head.map(csv).join(','), ...lines].join('\n');
+  private async owned(orgId: string, id: string) {
+    const t = await this.trainings.findOne({ where: { id, organizationId: orgId } });
+    if (!t) throw new NotFoundException('Capacitación no encontrada');
+    return t;
+  }
+
+  async detail(orgId: string, id: string) {
+    const t = await this.owned(orgId, id);
+    const [c] = await this.attempts.manager.query(
+      `SELECT count(*)::int AS attempts,
+              count(*) FILTER (WHERE status = 'passed')::int AS passed,
+              count(*) FILTER (WHERE status = 'failed')::int AS failed,
+              count(DISTINCT "workerId")::int AS workers
+         FROM attempts WHERE "organizationId" = $1 AND "trainingId" = $2`, [orgId, id]);
+    const scenarios = await this.scenarios.count({ where: { organizationId: orgId, trainingId: id } });
+    return { ...t, ...c, scenarios };
+  }
+
+  async update(orgId: string, id: string, dto: UpdateTrainingDto) {
+    const t = await this.owned(orgId, id);
+    Object.assign(t, dto);
+    await this.trainings.save(t);
+    await this.log(orgId, 'training_updated', null, { trainingId: id, ...dto });
+    return t;
+  }
+
+  /** Solo se borra si no tiene intentos: la evidencia no se elimina, se desactiva la capacitación. */
+  async remove(orgId: string, id: string) {
+    await this.owned(orgId, id);
+    if (await this.attempts.exist({ where: { organizationId: orgId, trainingId: id } })) {
+      throw new ConflictException('Tiene intentos registrados; desactívala en lugar de eliminarla');
+    }
+    await this.scenarios.delete({ organizationId: orgId, trainingId: id });
+    await this.trainings.delete({ id, organizationId: orgId });
+    await this.log(orgId, 'training_deleted', null, { trainingId: id });
+    return { ok: true };
   }
 
   // ---------- trabajador (público) ----------
@@ -133,7 +177,7 @@ export class TrainingService {
     if (await this.answers.exist({ where: { attemptId, scenarioId: s.id } })) throw new ConflictException('Ya respondida');
     const correct = opt.points === s.maxPoints;
     await this.answers.save(this.answers.create({
-      attemptId, scenarioId: s.id, answer: { optionId: opt.id, label: opt.label }, points: opt.points, correct, elapsedMs: dto.elapsedMs }));
+      organizationId: a.organizationId, attemptId, scenarioId: s.id, answer: { optionId: opt.id, label: opt.label }, points: opt.points, correct, elapsedMs: dto.elapsedMs }));
     await this.log(a.organizationId, 'answered', attemptId, { scenarioId: s.id, optionId: opt.id, points: opt.points });
     const best = c.options.find((o) => o.points === s.maxPoints)!;
     const ladder = s.kind === 'game'
@@ -168,7 +212,7 @@ export class TrainingService {
     const missed = c.hotspots.filter((h) => !found.has(h.id)).map((h) => h.id);
     const correct = missed.length === 0 && penalty === 0;
     await this.answers.save(this.answers.create({
-      attemptId, scenarioId: s.id, points, correct, elapsedMs: Math.min(dto.durationMs, limitMs),
+      organizationId: a.organizationId, attemptId, scenarioId: s.id, points, correct, elapsedMs: Math.min(dto.durationMs, limitMs),
       answer: { found: [...found], missed, falseAlarms, penalty, taps: dto.taps, durationMs: dto.durationMs },
     }));
     await this.log(a.organizationId, 'hunt_completed', attemptId, { scenarioId: s.id, found: found.size, missed, falseAlarms });

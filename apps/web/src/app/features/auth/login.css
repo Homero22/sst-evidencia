@@ -1,0 +1,17 @@
+:host { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); min-height: 100vh; }
+.brand { background: var(--primary); color: #fff; padding: 40px 48px; display: flex; flex-direction: column; justify-content: space-between; }
+.logo { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 18px; }
+.brand h1 { font-size: 28px; line-height: 1.25; max-width: 460px; }
+.brand p { color: rgba(255,255,255,.78); max-width: 460px; line-height: 1.5; }
+.foot { font-size: 13px; color: rgba(255,255,255,.6); }
+.panel { display: grid; place-items: center; padding: 32px 20px; background: var(--surface); }
+.box { width: 100%; max-width: 380px; }
+.box h2 { font-size: 22px; } .box > .muted { margin: 6px 0 22px; }
+.google { min-height: 44px; display: flex; justify-content: center; }
+.divider { display: flex; align-items: center; gap: 10px; margin: 18px 0; color: var(--muted); font-size: 12px; }
+.divider::before, .divider::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+.btn-block { height: 40px; }
+.back { margin-top: 8px; }
+.switch { margin-top: 18px; text-align: center; }
+.link { border: 0; background: none; color: var(--primary); font: inherit; font-weight: 500; cursor: pointer; padding: 0; }
+@media (max-width: 860px) { :host { grid-template-columns: 1fr; } .brand { display: none; } }

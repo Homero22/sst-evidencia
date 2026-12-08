@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { AdminModule } from './admin/admin.module';
 import { AuthModule } from './auth/auth.module';
 import { dbConnection } from './db';
 import { ENTITIES } from './entities';
@@ -22,6 +23,7 @@ import { StatsService } from './stats/stats.service';
     }),
     AuthModule,
     TrainingModule,
+    AdminModule,
   ],
   controllers: [HealthController, StatsController],
   providers: [StatsService],

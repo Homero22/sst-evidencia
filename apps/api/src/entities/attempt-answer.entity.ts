@@ -4,6 +4,7 @@ import { Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn } from 
 @Index(['attemptId', 'scenarioId'], { unique: true })
 export class AttemptAnswer {
   @PrimaryGeneratedColumn('uuid') id: string;
+  @Index() @Column('uuid') organizationId: string;
   @Index() @Column('uuid') attemptId: string;
   @Column('uuid') scenarioId: string;
   @Column({ type: 'jsonb' }) answer: unknown;

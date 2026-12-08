@@ -1,0 +1,49 @@
+<section class="brand">
+  <div class="logo"><app-icon name="logo" [size]="28" /> SST Evidencia</div>
+  <div>
+    <h1>Capacitación en Seguridad y Salud en el Trabajo con evidencia auditable</h1>
+    <p>Crea capacitaciones, comparte el enlace con tus trabajadores y descarga resultados y certificados verificables.</p>
+  </div>
+  <span class="foot">Ecuador</span>
+</section>
+
+<section class="panel">
+  <div class="box">
+    @if (pendingGoogle(); as p) {
+      <h2>Crea tu cuenta</h2>
+      <p class="muted">Ingresaste con <strong>{{ p.email }}</strong>. Indica el nombre de tu empresa para crear tu espacio.</p>
+      <label class="field"><span>Empresa</span><input class="input" name="org" [(ngModel)]="org" minlength="2" autofocus /></label>
+      @if (error()) { <p class="error-text">{{ error() }}</p> }
+      <button class="btn btn-primary btn-block" [disabled]="busy() || org.trim().length < 2" (click)="finishGoogle()">Crear cuenta</button>
+      <button class="btn btn-ghost btn-block back" (click)="pendingGoogle.set(null)">Volver</button>
+    } @else {
+      <h2>{{ mode() === 'login' ? 'Iniciar sesión' : 'Crear cuenta' }}</h2>
+      <p class="muted">{{ mode() === 'login' ? 'Accede al panel de tu empresa.' : 'Registra tu empresa para empezar.' }}</p>
+
+      @if (googleEnabled()) {
+        <div class="google" #google></div>
+        <div class="divider"><span>o con tu correo</span></div>
+      }
+
+      <form (ngSubmit)="submit()">
+        @if (mode() === 'register') {
+          <label class="field"><span>Empresa</span><input class="input" name="org" [(ngModel)]="org" required minlength="2" /></label>
+        }
+        <label class="field"><span>Correo</span><input class="input" name="email" type="email" autocomplete="email" [(ngModel)]="email" required /></label>
+        <label class="field"><span>Contraseña</span>
+          <input class="input" name="password" type="password" [autocomplete]="mode() === 'login' ? 'current-password' : 'new-password'" [(ngModel)]="password" required minlength="8" />
+          @if (mode() === 'register') { <span class="hint">Mínimo 8 caracteres.</span> }
+        </label>
+        @if (error()) { <p class="error-text">{{ error() }}</p> }
+        <button class="btn btn-primary btn-block" [disabled]="busy()">{{ mode() === 'login' ? 'Ingresar' : 'Crear cuenta' }}</button>
+      </form>
+
+      <p class="switch muted">
+        {{ mode() === 'login' ? '¿No tienes cuenta?' : '¿Ya tienes cuenta?' }}
+        <button class="link" (click)="mode.set(mode() === 'login' ? 'register' : 'login'); error.set('')">
+          {{ mode() === 'login' ? 'Crear cuenta' : 'Iniciar sesión' }}
+        </button>
+      </p>
+    }
+  </div>
+</section>
