@@ -48,7 +48,9 @@
             <td><strong>{{ r.workerName }}</strong><div class="muted">C.I. {{ r.cedula }}</div></td>
             @if (!trainingId()) { <td>{{ r.trainingTitle }}<div class="muted">{{ r.topic }}</div></td> }
             <td><span class="badge" [class]="status[r.status].badge">{{ status[r.status].label }}</span></td>
-            <td class="right nowrap">{{ r.pct === null ? '—' : r.pct + '%' }}</td>
+            <td class="right nowrap">{{ r.pct === null ? '—' : r.pct + '%' }}
+              @if (r.stars) { <div class="stars" [title]="r.stars + ' de 3 estrellas'">@for (on of [0, 1, 2]; track on) { <app-icon name="star" [size]="12" [filled]="on < r.stars" [class.on]="on < r.stars" /> }</div> }
+            </td>
             <td class="nowrap">{{ r.startedAt | date: 'dd/MM/yyyy HH:mm' }}</td>
             <td class="mono">{{ r.certificateCode ?? '—' }}</td>
             <td class="actions">

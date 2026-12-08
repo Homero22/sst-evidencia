@@ -8,6 +8,7 @@ import { Certificate } from '../entities/certificate.entity';
 import { Scenario } from '../entities/scenario.entity';
 import { Training } from '../entities/training.entity';
 import { Worker } from '../entities/worker.entity';
+import { BADGES, badgeList } from '../training/badges';
 import { AttemptListQuery } from './admin.dto';
 
 const csv = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
@@ -66,7 +67,8 @@ export class AdminService {
     const order = sortBy({ startedAt: 'a."startedAt"', worker: 'w."fullName"', score: 'pct', training: 't.title' }, q.sort, 'startedAt');
     return qb.select([
       'a.id AS id', 'a.status AS status', 'a."startedAt" AS "startedAt"', 'a."completedAt" AS "completedAt"',
-      'a.score AS score', 'a."maxScore" AS "maxScore"',
+      'a.score AS score', 'a."maxScore" AS "maxScore"', 'a.stars AS stars', 'a.badges AS badges',
+      'a.practice IS NOT NULL AS "practiced"',
       'w.id AS "workerId"', 'w."fullName" AS "workerName"', 'w.cedula AS cedula',
       't.id AS "trainingId"', 't.title AS "trainingTitle"', 't.topic AS topic', 't."durationMinutes" AS "durationMinutes"',
       'c.code AS "certificateCode"',
@@ -82,11 +84,12 @@ export class AdminService {
   /** Exporte CSV con los mismos filtros del listado (sin paginar, máx. 10 000 filas). */
   async attemptsCsv(org: string, q: AttemptListQuery) {
     const rows = await this.attemptsSelect(this.attemptsBase(org, q), q).limit(10000).getRawMany();
-    const head = ['Tema', 'Capacitación', 'Horas', 'Fecha', 'Cédula', 'Nombre', 'Nota', 'Estado', 'Certificado'];
+    const head = ['Tema', 'Capacitación', 'Horas', 'Fecha', 'Cédula', 'Nombre', 'Nota', 'Estado', 'Certificado', 'Práctica', 'Estrellas', 'Insignias'];
     const lines = rows.map((r) => [
       r.topic, r.trainingTitle, (r.durationMinutes / 60).toFixed(2),
       new Date(r.completedAt ?? r.startedAt).toISOString().slice(0, 10), r.cedula, r.workerName,
       r.maxScore ? `${r.score}/${r.maxScore}` : '', STATUS[r.status], r.certificateCode ?? '',
+      r.practiced ? 'Sí' : 'No', r.stars ?? '', (r.badges ?? []).map((b: string) => BADGES[b as keyof typeof BADGES]?.label ?? b).join(' | '),
     ].map(csv).join(','));
     return '﻿' + [head.map(csv).join(','), ...lines].join('\n');
   }
@@ -94,7 +97,7 @@ export class AdminService {
   /** Detalle de un intento con cada respuesta: la evidencia que respalda la nota. */
   async attempt(org: string, id: string) {
     const [a] = await this.attemptsSelect(this.attemptsBase(org, {} as AttemptListQuery).andWhere('a.id = :id', { id }), {} as AttemptListQuery)
-      .addSelect(['a."consentAt" AS "consentAt"', 'a.ip AS ip', 'a."userAgent" AS "userAgent"'])
+      .addSelect(['a."consentAt" AS "consentAt"', 'a.ip AS ip', 'a."userAgent" AS "userAgent"', 'a.practice AS practice'])
       .getRawMany();
     if (!a) throw new NotFoundException('Intento no encontrado');
     const answers = await this.ds.getRepository(AttemptAnswer).createQueryBuilder('aa')
@@ -105,7 +108,7 @@ export class AdminService {
         `aa.answer - 'taps' AS answer`, `jsonb_array_length(coalesce(aa.answer->'taps', '[]'::jsonb)) AS taps`])
       .orderBy('s.position', 'ASC')
       .getRawMany();
-    return { ...a, answers };
+    return { ...a, badges: badgeList(a.badges ?? []), answers };
   }
 
   // ---------- certificados ----------

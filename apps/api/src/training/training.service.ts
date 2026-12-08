@@ -12,8 +12,9 @@ import { Scenario } from '../entities/scenario.entity';
 import { Training } from '../entities/training.entity';
 import { Worker } from '../entities/worker.entity';
 import { isValidCedula } from './cedula';
-import { AnswerDto, CreateTrainingDto, HuntDto, StartDto, TrainingListQuery, UpdateTrainingDto } from './dto';
-import { HuntContent } from './hunt-template';
+import { badgeList, starsFor } from './badges';
+import { AnswerDto, CreateTrainingDto, HuntDto, PracticeDto, StartDto, TrainingListQuery, UpdateTrainingDto } from './dto';
+import { HuntContent, PRACTICA_01 } from './hunt-template';
 import { toScenarioRows } from './template';
 import { TEMPLATES } from './templates';
 
@@ -126,7 +127,8 @@ export class TrainingService {
   async info(token: string) {
     const t = await this.byToken(token);
     const org = await this.orgs.findOneByOrFail({ id: t.organizationId });
-    return { title: t.title, topic: t.topic, durationMinutes: t.durationMinutes, organization: org.name };
+    const hasPractice = await this.scenarios.exist({ where: { trainingId: t.id, kind: 'hazard_hunt' } });
+    return { title: t.title, topic: t.topic, durationMinutes: t.durationMinutes, organization: org.name, hasPractice };
   }
 
   async start(token: string, dto: StartDto, meta: { ip?: string; ua?: string }) {
@@ -144,6 +146,8 @@ export class TrainingService {
     const sc = await this.scenarios.find({ where: { trainingId: t.id }, order: { position: 'ASC' } });
     return {
       attemptId: a.id,
+      // La práctica solo se ofrece si la capacitación tiene búsqueda de peligros.
+      practice: sc.some((s) => s.kind === 'hazard_hunt') ? PRACTICA_01 : null,
       scenarios: sc.map((s) => {
         if (s.kind === 'hazard_hunt') {
           const h = s.content as unknown as HuntContent;
@@ -164,6 +168,18 @@ export class TrainingService {
     if (!a) throw new NotFoundException('Intento no encontrado');
     if (a.status !== 'in_progress') throw new ConflictException('El intento ya terminó');
     return a;
+  }
+
+  /** Registra la misión de práctica. No suma puntos; queda como evidencia y habilita insignias. */
+  async practice(attemptId: string, dto: PracticeDto) {
+    const a = await this.openAttempt(attemptId);
+    if (a.practice) throw new ConflictException('La práctica ya se registró');
+    const total = PRACTICA_01.hotspots.length;
+    if (dto.found > total || dto.hints > PRACTICA_01.maxHints) throw new BadRequestException('Datos de práctica inválidos');
+    a.practice = { found: dto.found, total, hints: dto.hints, durationMs: dto.durationMs, at: new Date().toISOString() };
+    await this.attempts.save(a);
+    await this.log(a.organizationId, 'practice_completed', attemptId, { found: dto.found, total, hints: dto.hints });
+    return { ok: true };
   }
 
   async answer(attemptId: string, dto: AnswerDto) {
@@ -231,11 +247,33 @@ export class TrainingService {
     if (ans.length < sc.length) throw new BadRequestException('Faltan escenarios por responder');
     const score = ans.reduce((n, x) => n + x.points, 0);
     const maxScore = sc.reduce((n, x) => n + x.maxPoints, 0);
+    const percent = Math.round((score / maxScore) * 100);
     const passed = (score / maxScore) * 100 >= t.passThresholdPct;
+    const kind = new Map(sc.map((x) => [x.id, x.kind]));
+    const hunts = ans.filter((x) => kind.get(x.scenarioId) === 'hazard_hunt').map((x) => x.answer as { missed: string[]; falseAlarms: number; found: string[] });
+    const games = ans.filter((x) => kind.get(x.scenarioId) === 'game');
+    const previous = await this.attempts.createQueryBuilder('p')
+      .where('p."organizationId" = :org AND p."trainingId" = :t AND p."workerId" = :w AND p.id <> :id AND p.status <> :st',
+        { org: a.organizationId, t: t.id, w: a.workerId, id: a.id, st: 'in_progress' }).getCount();
+
+    // Insignias posibles según el contenido de la capacitación, y las que ganó.
+    const available: string[] = [];
+    const earned: string[] = [];
+    const check = (id: string, ok: boolean) => { available.push(id); if (ok) earned.push(id); };
+    if (hunts.length) {
+      check('entrenado', !!a.practice && a.practice.found === a.practice.total);
+      check('autonomo', !!a.practice && a.practice.found === a.practice.total && a.practice.hints === 0);
+      check('ojo-halcon', hunts.every((h) => h.missed.length === 0));
+      check('pulso-firme', hunts.every((h) => h.falseAlarms === 0 && h.found.length > 0));
+    }
+    if (games.length) check('maestro-controles', games.every((g) => g.correct));
+    check('a-la-primera', passed && previous === 0);
+
     a.status = passed ? 'passed' : 'failed';
     a.score = score; a.maxScore = maxScore; a.completedAt = new Date();
+    a.stars = starsFor(passed, percent); a.badges = earned;
     await this.attempts.save(a);
-    await this.log(a.organizationId, 'attempt_completed', attemptId, { score, maxScore, passed });
+    await this.log(a.organizationId, 'attempt_completed', attemptId, { score, maxScore, passed, stars: a.stars, badges: earned });
     let code: string | null = null;
     if (passed) {
       const raw = randomBytes(6).toString('hex').toUpperCase();
@@ -243,8 +281,8 @@ export class TrainingService {
       await this.certs.save(this.certs.create({ organizationId: a.organizationId, attemptId, code }));
       await this.log(a.organizationId, 'certificate_issued', attemptId, { code });
     }
-    return { passed, score, maxScore, percent: Math.round((score / maxScore) * 100), threshold: t.passThresholdPct,
-      completedAt: a.completedAt, certificateCode: code };
+    return { passed, score, maxScore, percent, threshold: t.passThresholdPct, completedAt: a.completedAt, certificateCode: code,
+      stars: a.stars, badges: badgeList(earned), available: badgeList(available), practice: a.practice };
   }
 
   async verify(code: string) {
@@ -256,6 +294,7 @@ export class TrainingService {
       this.orgs.findOneByOrFail({ id: a.organizationId }),
     ]);
     return { valid: true, code: c.code, worker: maskName(w.fullName), topic: t.topic, organization: org.name,
-      durationMinutes: t.durationMinutes, completedAt: a.completedAt, score: a.score, maxScore: a.maxScore };
+      durationMinutes: t.durationMinutes, completedAt: a.completedAt, score: a.score, maxScore: a.maxScore,
+      stars: a.stars, badges: badgeList(a.badges ?? []) };
   }
 }

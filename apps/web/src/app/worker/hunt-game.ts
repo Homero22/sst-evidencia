@@ -2,13 +2,16 @@ import type * as PhaserNS from 'phaser';
 
 type PhaserLib = typeof PhaserNS;
 
-export interface Hotspot { id: string; x: number; y: number; r: number; label: string }
+export interface Hotspot { id: string; x: number; y: number; r: number; label: string; why?: string; type?: 'condicion' | 'acto' }
 export interface HuntData {
   id: string; kind: 'hazard_hunt'; title: string; prompt: string;
   scene: string; width: number; height: number;
   timeLimitSec: number; freeFalseAlarms: number; hitMargin: number;
   hotspots: Hotspot[];
 }
+
+/** Colores del tema (mismos que styles.css). En el lienzo no se usan otros. */
+const C = { primary: 0x1f3a5f, secondary: 0x5c7690, tertiary: 0xc08a2e, white: 0xffffff };
 
 export interface HuntCallbacks {
   ready(): void;
@@ -21,6 +24,8 @@ export interface HuntHandle {
   setActive(on: boolean): void;
   zoomBy(f: number): void;
   reveal(ids: string[]): void;
+  /** Marca la zona aproximada de un peligro aún no encontrado. Devuelve su id o null si no quedan. */
+  hint(): string | null;
   destroy(): void;
 }
 
@@ -131,19 +136,41 @@ export function createHuntGame(P: PhaserLib, parent: HTMLElement, d: HuntData, c
 
     private markFound(h: Hotspot) {
       const g = this.add.graphics({ x: h.x, y: h.y });
-      g.fillStyle(0x2e7d32, 0.18).fillCircle(0, 0, h.r);
-      g.lineStyle(7, 0x2e7d32, 1).strokeCircle(0, 0, h.r);
+      g.fillStyle(C.primary, 0.16).fillCircle(0, 0, h.r);
+      g.lineStyle(7, C.primary, 1).strokeCircle(0, 0, h.r);
       const bx = h.r * 0.72, by = -h.r * 0.72;
-      g.fillStyle(0x2e7d32, 1).fillCircle(bx, by, 20);
-      g.lineStyle(6, 0xffffff, 1).beginPath();
+      g.fillStyle(C.primary, 1).fillCircle(bx, by, 20);
+      g.lineStyle(6, C.white, 1).beginPath();
       g.moveTo(bx - 9, by).lineTo(bx - 2, by + 8).lineTo(bx + 10, by - 8).strokePath();
       g.setScale(1.5).setAlpha(0);
       this.tweens.add({ targets: g, scale: 1, alpha: 1, duration: 280, ease: 'Back.Out' });
+      this.hintMarks.get(h.id)?.destroy();
+      this.hintMarks.delete(h.id);
+    }
+
+    private hintMarks = new Map<string, PhaserNS.GameObjects.Graphics>();
+
+    hint(): string | null {
+      const left = d.hotspots.filter((z) => !this.foundIds.has(z.id) && !this.hintMarks.has(z.id));
+      if (!left.length) return null;
+      const h = left[0];
+      // Zona aproximada: un círculo más grande, desplazado, para que el trabajador igual tenga que buscar.
+      const a = Math.random() * Math.PI * 2, off = h.r * 0.6, R = h.r * 2.2;
+      const cx = h.x + Math.cos(a) * off, cy = h.y + Math.sin(a) * off;
+      const g = this.add.graphics({ x: cx, y: cy });
+      g.fillStyle(C.tertiary, 0.12).fillCircle(0, 0, R);
+      g.lineStyle(6, C.tertiary, 0.9).strokeCircle(0, 0, R);
+      this.tweens.add({ targets: g, scale: 1.08, alpha: 0.55, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+      this.hintMarks.set(h.id, g);
+      this.cam.pan(cx, cy, 450, P.Math.Easing.Sine.InOut);
+      return h.id;
     }
 
     private markMiss(x: number, y: number) {
       const g = this.add.graphics({ x, y });
-      g.lineStyle(8, 0xd32f2f, 1).beginPath();
+      g.lineStyle(8, C.white, 0.9).beginPath();
+      g.moveTo(-16, -16).lineTo(16, 16).moveTo(16, -16).lineTo(-16, 16).strokePath();
+      g.lineStyle(5, C.secondary, 1).beginPath();
       g.moveTo(-16, -16).lineTo(16, 16).moveTo(16, -16).lineTo(-16, 16).strokePath();
       this.tweens.add({ targets: g, alpha: 0, scale: 1.4, duration: 700, onComplete: () => g.destroy() });
       this.cam.shake(140, 0.004);
@@ -158,8 +185,8 @@ export function createHuntGame(P: PhaserLib, parent: HTMLElement, d: HuntData, c
       this.cam.pan(d.width / 2, d.height / 2, 500);
       for (const h of d.hotspots.filter((z) => ids.includes(z.id))) {
         const g = this.add.graphics({ x: h.x, y: h.y });
-        g.fillStyle(0xff9800, 0.2).fillCircle(0, 0, h.r);
-        g.lineStyle(7, 0xff9800, 1).strokeCircle(0, 0, h.r);
+        g.fillStyle(C.tertiary, 0.2).fillCircle(0, 0, h.r);
+        g.lineStyle(7, C.tertiary, 1).strokeCircle(0, 0, h.r);
         this.tweens.add({ targets: g, alpha: 0.35, duration: 600, yoyo: true, repeat: -1 });
       }
     }
@@ -171,7 +198,7 @@ export function createHuntGame(P: PhaserLib, parent: HTMLElement, d: HuntData, c
     parent,
     width: w,
     height: h,
-    backgroundColor: '#263238',
+    backgroundColor: '#1c2430',
     scale: { mode: P.Scale.NONE, zoom: 1 / dpr },
     scene: HuntScene,
     banner: false,
@@ -189,6 +216,7 @@ export function createHuntGame(P: PhaserLib, parent: HTMLElement, d: HuntData, c
     setActive: (on) => { const s = scene(); if (s) s.active = on; },
     zoomBy: (f) => scene()?.zoomBy(f),
     reveal: (ids) => scene()?.reveal(ids),
+    hint: () => scene()?.hint() ?? null,
     destroy: () => { ro.disconnect(); game.destroy(true); },
   };
 }

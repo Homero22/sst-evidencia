@@ -1,0 +1,111 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" width="1200" height="900" font-family="Arial, Helvetica, sans-serif">
+  <!-- Escena "practica-01" (misión de práctica). Coordenadas de peligros: apps/api/src/training/hunt-template.ts (PRACTICA_01) -->
+  <defs>
+    <g id="box">
+      <rect width="90" height="60" rx="4" fill="#C8975A" stroke="#8A6431" stroke-width="3"/>
+      <rect x="37" y="0" width="16" height="60" fill="#E6C48E"/>
+    </g>
+  </defs>
+
+  <!-- Pared y piso -->
+  <rect width="1200" height="560" fill="#E4E9EE"/>
+  <rect y="530" width="1200" height="30" fill="#CBD3DA"/>
+  <rect y="560" width="1200" height="340" fill="#C9C2B4"/>
+  <g stroke="#B5AE9F" stroke-width="3">
+    <line x1="0" y1="680" x2="1200" y2="680"/>
+    <line x1="0" y1="800" x2="1200" y2="800"/>
+    <line x1="300" y1="560" x2="270" y2="900"/>
+    <line x1="600" y1="560" x2="600" y2="900"/>
+    <line x1="900" y1="560" x2="930" y2="900"/>
+  </g>
+
+  <!-- Ventana -->
+  <rect x="860" y="110" width="250" height="210" fill="#F5F7F9" stroke="#8D99A6" stroke-width="8"/>
+  <rect x="870" y="120" width="230" height="190" fill="#BFD8EA"/>
+  <line x1="985" y1="120" x2="985" y2="310" stroke="#8D99A6" stroke-width="6"/>
+  <line x1="870" y1="215" x2="1100" y2="215" stroke="#8D99A6" stroke-width="6"/>
+
+  <!-- Reloj -->
+  <circle cx="590" cy="150" r="42" fill="#fff" stroke="#5A6470" stroke-width="6"/>
+  <line x1="590" y1="150" x2="590" y2="122" stroke="#333" stroke-width="5" stroke-linecap="round"/>
+  <line x1="590" y1="150" x2="610" y2="160" stroke="#333" stroke-width="4" stroke-linecap="round"/>
+
+  <!-- Estante alto con cajas -->
+  <g>
+    <rect x="150" y="110" width="270" height="530" fill="none" stroke="#6B5B45" stroke-width="10"/>
+    <rect x="150" y="250" width="270" height="10" fill="#6B5B45"/>
+    <rect x="150" y="390" width="270" height="10" fill="#6B5B45"/>
+    <rect x="150" y="520" width="270" height="10" fill="#6B5B45"/>
+    <use href="#box" x="170" y="190"/>
+    <use href="#box" x="290" y="190"/>
+    <use href="#box" x="230" y="330"/>
+    <rect x="175" y="440" width="60" height="80" fill="#5C7690"/>
+    <rect x="245" y="455" width="50" height="65" fill="#8FA3B5"/>
+    <rect x="305" y="445" width="55" height="75" fill="#6F8399"/>
+  </g>
+
+  <!-- PELIGRO 1: silla con ruedas usada como escalera (centro 300,515) -->
+  <g>
+    <rect x="320" y="400" width="22" height="120" rx="8" fill="#37474F"/>
+    <rect x="240" y="505" width="120" height="26" rx="10" fill="#455A64"/>
+    <rect x="294" y="531" width="12" height="56" fill="#78909C"/>
+    <path d="M230 600 L300 585 L370 600" fill="none" stroke="#546E7A" stroke-width="10" stroke-linecap="round"/>
+    <circle cx="232" cy="610" r="11" fill="#263238"/>
+    <circle cx="300" cy="604" r="11" fill="#263238"/>
+    <circle cx="368" cy="610" r="11" fill="#263238"/>
+    <!-- huellas de zapato sobre el asiento -->
+    <ellipse cx="275" cy="515" rx="16" ry="7" fill="#263238" opacity=".55"/>
+    <ellipse cx="320" cy="515" rx="16" ry="7" fill="#263238" opacity=".55"/>
+  </g>
+
+  <!-- Escritorio con computador (distractor) -->
+  <g>
+    <rect x="450" y="470" width="190" height="16" fill="#8A6D4B"/>
+    <rect x="460" y="486" width="12" height="154" fill="#6E563A"/>
+    <rect x="618" y="486" width="12" height="154" fill="#6E563A"/>
+    <rect x="490" y="385" width="110" height="72" rx="4" fill="#263238"/>
+    <rect x="498" y="393" width="94" height="56" fill="#7FA6C4"/>
+    <rect x="538" y="457" width="14" height="13" fill="#455A64"/>
+  </g>
+
+  <!-- Tomacorriente en buen estado (distractor) -->
+  <g>
+    <rect x="840" y="472" width="36" height="52" rx="4" fill="#F7F7F7" stroke="#9AA4AE" stroke-width="3"/>
+    <rect x="852" y="484" width="4" height="10" fill="#555"/><rect x="861" y="484" width="4" height="10" fill="#555"/>
+    <rect x="852" y="503" width="4" height="10" fill="#555"/><rect x="861" y="503" width="4" height="10" fill="#555"/>
+  </g>
+
+  <!-- PELIGRO 2: archivador con el cajón inferior abierto en el paso (centro 740,610) -->
+  <g>
+    <rect x="680" y="380" width="120" height="260" fill="#8FA3B5" stroke="#5C7690" stroke-width="4"/>
+    <rect x="690" y="392" width="100" height="70" fill="#A9BACA" stroke="#5C7690" stroke-width="3"/>
+    <rect x="690" y="472" width="100" height="70" fill="#A9BACA" stroke="#5C7690" stroke-width="3"/>
+    <rect x="725" y="420" width="30" height="8" rx="3" fill="#455A64"/>
+    <rect x="725" y="500" width="30" height="8" rx="3" fill="#455A64"/>
+    <path d="M690 555 L790 555 L815 655 L665 655 Z" fill="#B8C7D5" stroke="#5C7690" stroke-width="4"/>
+    <rect x="690" y="565" width="100" height="18" fill="#F4F1E8"/>
+    <rect x="684" y="585" width="112" height="16" fill="#EAE4D3"/>
+    <rect x="722" y="630" width="36" height="9" rx="3" fill="#455A64"/>
+  </g>
+
+  <!-- PELIGRO 3: tomacorriente quemado (centro 1000,495) -->
+  <g>
+    <path d="M1000 470 C 970 440, 990 410, 975 380 C 1005 400, 1000 430, 1018 445 C 1030 420, 1040 405, 1035 380 C 1055 420, 1040 455, 1020 470 Z" fill="#2B2B2B" opacity=".55"/>
+    <rect x="982" y="472" width="36" height="52" rx="4" fill="#EFE6D6" stroke="#9AA4AE" stroke-width="3"/>
+    <rect x="994" y="484" width="4" height="10" fill="#222"/><rect x="1003" y="484" width="4" height="10" fill="#222"/>
+    <rect x="994" y="503" width="4" height="10" fill="#222"/><rect x="1003" y="503" width="4" height="10" fill="#222"/>
+    <circle cx="1000" cy="488" r="14" fill="#1E1E1E" opacity=".6"/>
+    <path d="M1000 510 C 1000 540, 1040 545, 1060 580" fill="none" stroke="#2B2B2B" stroke-width="5"/>
+  </g>
+
+  <!-- Planta (distractor) -->
+  <g>
+    <path d="M1105 640 L1095 580 L1165 580 L1155 640 Z" fill="#A65E3A"/>
+    <ellipse cx="1130" cy="545" rx="30" ry="45" fill="#4E7D4E"/>
+    <ellipse cx="1100" cy="555" rx="20" ry="35" fill="#5E9160" transform="rotate(-25 1100 555)"/>
+    <ellipse cx="1160" cy="555" rx="20" ry="35" fill="#5E9160" transform="rotate(25 1160 555)"/>
+  </g>
+
+  <!-- Basurero (distractor) -->
+  <path d="M410 640 L400 580 L450 580 L440 640 Z" fill="#78909C"/>
+</svg>

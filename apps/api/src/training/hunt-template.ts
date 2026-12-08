@@ -38,3 +38,20 @@ export const TALLER_01: HuntContent = {
 export const CAZADOR_TALLER: ScenarioDef[] = [
   { kind: 'hazard_hunt', title: 'Cazador de peligros: taller', content: TALLER_01 },
 ];
+
+/**
+ * Misión de práctica (escena practica-01.svg, 1200 × 900). No cuenta para la nota: sirve para aprender
+ * los gestos y el tipo de peligro antes de la evaluación. Se envía completa al celular (incluye el porqué).
+ */
+export const PRACTICA_01 = {
+  prompt: 'Práctica: encuentra los 3 peligros de esta oficina. Usa una pista si te trabas.',
+  scene: 'practica-01', width: 1200, height: 900, hitMargin: 15, maxHints: 3,
+  hotspots: [
+    { id: 'silla', x: 300, y: 515, r: 90, type: 'acto', label: 'Silla con ruedas usada como escalera',
+      why: 'Las ruedas se deslizan y provocan caídas. Para alcanzar lo alto se usa una escalera o banco adecuado.' },
+    { id: 'cajon', x: 740, y: 605, r: 70, type: 'condicion', label: 'Cajón del archivador abierto en el paso',
+      why: 'Es un obstáculo para tropezar. Los cajones se cierran después de usarlos.' },
+    { id: 'toma', x: 1000, y: 480, r: 55, type: 'condicion', label: 'Tomacorriente quemado',
+      why: 'Las marcas de quemado indican sobrecalentamiento. Se deja de usar y se reporta para que lo repare un electricista.' },
+  ] as Hotspot[],
+};

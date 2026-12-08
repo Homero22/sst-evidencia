@@ -40,3 +40,9 @@ export class HuntDto {
   @IsArray() @ArrayMaxSize(80) @ValidateNested({ each: true }) @Type(() => TapDto) taps: TapDto[];
   @IsInt() @Min(0) durationMs: number;
 }
+
+export class PracticeDto {
+  @IsInt() @Min(0) @Max(20) found: number;
+  @IsInt() @Min(0) @Max(20) hints: number;
+  @IsInt() @Min(0) durationMs: number;
+}

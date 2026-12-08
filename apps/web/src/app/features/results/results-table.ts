@@ -13,7 +13,7 @@ import { ToastService } from '../../shared/toast.service';
 import { AttemptDialog } from './attempt-dialog';
 
 export interface AttemptRow {
-  id: string; status: string; startedAt: string; completedAt: string | null; score: number | null; maxScore: number | null; pct: number | null;
+  id: string; status: string; startedAt: string; completedAt: string | null; score: number | null; maxScore: number | null; pct: number | null; stars: number | null; badges: string[] | null; practiced: boolean;
   workerId: string; workerName: string; cedula: string; trainingId: string; trainingTitle: string; topic: string; certificateCode: string | null;
 }
 
@@ -22,6 +22,7 @@ export interface AttemptRow {
   selector: 'app-results-table',
   imports: [Icon, SearchInput, Paginator, EmptyState, DatePipe, AttemptDialog],
   templateUrl: './results-table.html',
+  styles: `.stars { display: inline-flex; gap: 1px; color: var(--border-strong) } .stars .on { color: var(--tertiary) }`,
 })
 export class ResultsTable {
   private http = inject(HttpClient);

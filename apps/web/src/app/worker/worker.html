@@ -1,0 +1,204 @@
+<header class="top noprint">
+  <app-icon name="logo" [size]="22" />
+  <span class="org">{{ info()?.organization ?? 'Capacitación SST' }}</span>
+</header>
+
+<main>
+  @if (phase() !== 'loading' && phase() !== 'error') {
+    <ol class="steps noprint" aria-label="Avance">
+      @for (s of steps(); track s.id; let i = $index) {
+        <li [class.on]="i === stepIdx()" [class.past]="i < stepIdx()">
+          <span class="dot">@if (i < stepIdx()) { <app-icon name="check" [size]="14" /> } @else { {{ i + 1 }} }</span>
+          <span class="lbl">{{ s.label }}</span>
+        </li>
+      }
+    </ol>
+  }
+
+  @switch (phase()) {
+    @case ('loading') { <p class="center muted">Cargando…</p> }
+
+    @case ('error') {
+      <section class="panel center">
+        <app-icon name="invalid" [size]="40" class="ico-attn" />
+        <h1>No se puede abrir</h1>
+        <p class="muted">{{ error() }}</p>
+      </section>
+    }
+
+    @case ('intro') {
+      <section class="panel">
+        <p class="eyebrow">{{ info()?.topic }}</p>
+        <h1>{{ info()?.title }}</h1>
+        <p class="meta"><app-icon name="clock" [size]="16" /> ~{{ info()?.durationMinutes }} min
+          <span class="sep"></span><app-icon name="trophy" [size]="16" /> Certificado con QR</p>
+        <form (ngSubmit)="start()">
+          <label class="field"><span>Cédula</span>
+            <input class="input big" name="c" inputmode="numeric" autocomplete="off" maxlength="10" [(ngModel)]="cedula" required /></label>
+          <label class="field"><span>Nombres y apellidos</span>
+            <input class="input big" name="n" autocomplete="name" [(ngModel)]="fullName" required minlength="3" /></label>
+          <label class="consent"><input name="k" type="checkbox" [(ngModel)]="consent" />
+            <span>Autorizo el uso de mis datos (cédula, nombre y resultados) únicamente para registrar mi capacitación en SST.</span></label>
+          @if (error()) { <p class="alert"><app-icon name="alert" [size]="16" /> {{ error() }}</p> }
+          <button class="cta" [disabled]="busy() || !consent || !cedula || !fullName">
+            Empezar <app-icon name="arrowRight" [size]="18" /></button>
+        </form>
+      </section>
+    }
+
+    @case ('briefing') {
+      <section class="panel">
+        <p class="eyebrow">Misión de práctica</p>
+        <h1>Primero, entrena el ojo</h1>
+        <p>Recorre una oficina y encuentra 3 peligros. Es para aprender: <b>no cuenta para tu nota</b>.</p>
+        <ul class="ticks">
+          <li><app-icon name="hint" [size]="18" /><span>Tienes {{ practice()?.maxHints }} pistas si te trabas.</span></li>
+          <li><app-icon name="info" [size]="18" /><span>Al encontrar cada peligro verás por qué es peligroso.</span></li>
+          <li><app-icon name="entrenado" [size]="18" /><span>Completarla te da la insignia <b>Entrenado</b>; sin pistas, también <b>Autónomo</b>.</span></li>
+        </ul>
+        <button class="cta" (click)="startPractice()"><app-icon name="play" [size]="18" /> Empezar práctica</button>
+        <button class="link" (click)="toPlay()">Saltar a la evaluación</button>
+      </section>
+    }
+
+    @case ('practice') {
+      @if (practiceData(); as p) {
+        <h2 class="prompt">{{ p.prompt }}</h2>
+        @if (!practiceResult()) {
+          <app-hazard-hunt mode="practice" [data]="p" [maxHints]="practice()!.maxHints" (done)="practiceDone($event)" />
+        } @else {
+          @let pr = practiceResult()!;
+          <section class="panel center">
+            <app-icon [name]="pr.found === p.hotspots.length ? 'verified' : 'target'" [size]="44" class="ico-primary" />
+            <h1>{{ pr.found === p.hotspots.length ? 'Práctica completa' : 'Práctica terminada' }}</h1>
+            <p class="muted">Encontraste {{ pr.found }} de {{ p.hotspots.length }} peligros · {{ pr.hints }} {{ pr.hints === 1 ? 'pista usada' : 'pistas usadas' }}</p>
+            <p>Ahora viene la evaluación: un taller con <b>más peligros</b>, con tiempo y sin pistas. Las falsas alarmas restan.</p>
+            <button class="cta" (click)="toPlay()">Ir a la evaluación <app-icon name="arrowRight" [size]="18" /></button>
+          </section>
+        }
+      }
+    }
+
+    @case ('play') {
+      @if (current(); as s) {
+        <div class="bar-row">
+          <span>Reto {{ idx() + 1 }} de {{ scenarios().length }}</span>
+          <span class="pts"><app-icon name="star" [size]="16" [filled]="true" /> {{ score() }} pts</span>
+        </div>
+
+        @if (s.kind === 'hazard_hunt') {
+          <h2 class="prompt">{{ s.prompt }}</h2>
+          <app-hazard-hunt [data]="asHunt(s)" (done)="huntDone(s, $event)" />
+          @if (busy() && !hunt()) { <p class="center muted">Calificando…</p> }
+          @if (hunt(); as h) {
+            <section class="score-card" [class.full]="h.points === h.maxPoints">
+              <div class="big-num">{{ h.found }}<small>/{{ h.total }}</small></div>
+              <div>
+                <b>peligros encontrados</b>
+                <p>Falsas alarmas: {{ h.falseAlarms }}@if (h.penalty) { · restan {{ h.penalty }} } · +{{ h.points }}/{{ h.maxPoints }} pts</p>
+              </div>
+            </section>
+            <h3 class="sub-h">Revisa cada peligro</h3>
+            <ul class="debrief">
+              @for (z of h.hazards; track z.id) {
+                <li [class.miss]="!z.found">
+                  <app-icon [name]="z.found ? 'check' : 'warning'" [size]="20" />
+                  <div>
+                    <b>{{ z.label }}</b>
+                    <small>{{ z.type === 'acto' ? 'Acto inseguro' : 'Condición insegura' }}{{ z.found ? '' : ' · no lo encontraste' }}</small>
+                    <span>{{ z.why }}</span>
+                  </div>
+                </li>
+              }
+            </ul>
+            <button class="cta" [disabled]="busy()" (click)="next()">{{ isLast() ? 'Ver mis logros' : 'Siguiente reto' }}
+              <app-icon name="arrowRight" [size]="18" /></button>
+          }
+        } @else {
+          @if (s.kind === 'game') {
+            <section class="scene" [class.safe]="!!fb()">
+              <app-icon [name]="fb() ? 'verified' : 'warning'" [size]="44" [class.shake]="!fb()" [class.pop]="!!fb()" />
+              <b>{{ s.title }}</b>
+              <p>{{ s.hazard }}</p>
+              <div class="risk">
+                <span>Riesgo</span>
+                <div class="rbar"><div class="rfill" [class.low]="risk() < 40" [style.width.%]="risk()"></div></div>
+                <span>{{ risk() }}%</span>
+              </div>
+            </section>
+          }
+          <h2 class="prompt">{{ s.prompt }}</h2>
+          @for (o of s.options ?? []; track o.id) {
+            <button class="opt" [class.sel]="picked() === o.id" [class.best]="fb() && levelPts(o.id) === 10"
+              [disabled]="!!fb() || busy()" (click)="choose(s, o)">
+              <span>{{ o.label }}</span>
+              @if (fb() && level(o.id)) { <small class="lvl">{{ level(o.id) }}</small> }
+            </button>
+          }
+          @if (fb(); as f) {
+            <section class="fb" [class.ok]="f.correct">
+              <b><app-icon [name]="f.correct ? 'check' : 'info'" [size]="18" /> {{ f.correct ? 'Excelente' : 'Casi' }} · +{{ f.points }}/{{ f.maxPoints }}</b>
+              <p>{{ f.feedback }}</p>
+              @if (f.best) { <p class="muted">La mejor opción era: {{ f.best.label }}</p> }
+            </section>
+            <button class="cta" [disabled]="busy()" (click)="next()">{{ isLast() ? 'Ver mis logros' : 'Siguiente reto' }}
+              <app-icon name="arrowRight" [size]="18" /></button>
+          }
+        }
+        @if (error()) { <p class="alert"><app-icon name="alert" [size]="16" /> {{ error() }}</p> }
+      }
+    }
+
+    @case ('done') {
+      @if (result(); as r) {
+        <section class="hero noprint" [class.fail]="!r.passed">
+          <div class="stars">
+            @for (on of starRow(r.stars); track $index) {
+              <app-icon name="star" [size]="40" [filled]="on" [class.on]="on" />
+            }
+          </div>
+          <div class="pct">{{ r.percent }}%</div>
+          <h1>{{ r.passed ? '¡Aprobaste!' : 'Aún no alcanzas la nota' }}</h1>
+          <p>{{ r.score }} de {{ r.maxScore }} puntos · se necesita {{ r.threshold }}%</p>
+        </section>
+
+        <section class="panel noprint">
+          <div class="panel-h">
+            <h2>Insignias</h2>
+            <span class="muted">{{ r.badges.length }} de {{ r.available.length }}</span>
+          </div>
+          <ul class="badges">
+            @for (b of badgeBoard(); track b.id) {
+              <li [class.won]="b.won">
+                <span class="medal"><app-icon [name]="b.won ? badgeIcon(b.id) : 'lock'" [size]="22" /></span>
+                <div><b>{{ b.label }}</b><small>{{ b.description }}</small></div>
+              </li>
+            }
+          </ul>
+          @if (r.practice) {
+            <p class="muted small">Práctica: {{ r.practice.found }}/{{ r.practice.total }} peligros, {{ r.practice.hints }} pistas.</p>
+          }
+        </section>
+
+        @if (r.passed) {
+          <section class="cert">
+            <p class="eyebrow">Certificado de capacitación</p>
+            <h1>{{ fullName }}</h1>
+            <p>C.I. {{ cedula }}</p>
+            <p>aprobó <b>{{ info()?.topic }}</b><br>{{ info()?.organization }}</p>
+            <p class="muted">Nota {{ r.percent }}% · {{ fmt(r.completedAt) }}</p>
+            <img [src]="qr()" width="140" height="140" alt="QR de verificación" />
+            <p class="code">{{ r.certificateCode }}</p>
+            <p class="muted small url">Verifica en {{ verifyUrl() }}</p>
+          </section>
+          <button class="cta noprint" (click)="print()"><app-icon name="print" [size]="18" /> Imprimir / guardar PDF</button>
+        } @else {
+          <section class="panel noprint">
+            <p>Revisa los peligros que se te pasaron y vuelve a intentarlo. Cada intento queda registrado.</p>
+            <button class="cta" (click)="retry()"><app-icon name="retry" [size]="18" /> Intentar de nuevo</button>
+          </section>
+        }
+      }
+    }
+  }
+</main>

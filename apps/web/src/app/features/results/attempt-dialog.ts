@@ -27,6 +27,16 @@ import { ToastService } from '../../shared/toast.service';
             <dt>Fin</dt><dd>{{ a.completedAt ? (a.completedAt | date: 'dd/MM/yyyy HH:mm:ss') : '—' }}</dd>
             <dt>Consentimiento</dt><dd>{{ a.consentAt | date: 'dd/MM/yyyy HH:mm:ss' }}</dd>
             <dt>Dispositivo</dt><dd class="muted small">{{ a.ip || '—' }} · {{ a.userAgent || '—' }}</dd>
+            <dt>Práctica</dt><dd>
+              @if (a.practice) { Completó {{ a.practice.found }}/{{ a.practice.total }} peligros · {{ a.practice.hints }} pistas · {{ a.practice.durationMs / 1000 | number: '1.0-0' }} s }
+              @else { <span class="muted">No realizó la práctica</span> }
+            </dd>
+            @if (a.stars !== null) {
+              <dt>Estrellas</dt><dd class="stars">@for (on of [0, 1, 2]; track on) { <app-icon name="star" [size]="16" [filled]="on < a.stars" [class.on]="on < a.stars" /> }</dd>
+            }
+            @if (a.badges?.length) {
+              <dt>Insignias</dt><dd class="badges">@for (b of a.badges; track b.id) { <span class="badge badge-primary" [title]="b.description"><app-icon [name]="b.id" [size]="12" /> {{ b.label }}</span> }</dd>
+            }
             <dt>Certificado</dt><dd>
               @if (a.certificateCode) { <a [href]="'/v/' + a.certificateCode" target="_blank" class="mono">{{ a.certificateCode }}</a> } @else { — }
             </dd>
@@ -58,7 +68,9 @@ import { ToastService } from '../../shared/toast.service';
       }
     </dialog>
   `,
-  styles: `.sub { font-size: 14px; margin: 20px 0 8px } .small { font-size: 12px } .dl dd { word-break: break-word }`,
+  styles: `.stars { display: flex; gap: 2px; color: var(--border-strong) } .stars .on { color: var(--tertiary) }
+    .badges { display: flex; flex-wrap: wrap; gap: 6px }
+    .sub { font-size: 14px; margin: 20px 0 8px } .small { font-size: 12px } .dl dd { word-break: break-word }`,
 })
 export class AttemptDialog {
   private http = inject(HttpClient);

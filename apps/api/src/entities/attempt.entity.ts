@@ -16,4 +16,8 @@ export class Attempt {
   @Column({ type: 'timestamptz', nullable: true }) completedAt: Date | null;
   @Column({ type: 'int', nullable: true }) score: number | null;
   @Column({ type: 'int', nullable: true }) maxScore: number | null;
+  /** Misión de práctica: no cuenta para la nota, pero queda como evidencia de que practicó. */
+  @Column({ type: 'jsonb', nullable: true }) practice: { found: number; total: number; hints: number; durationMs: number; at: string } | null;
+  @Column({ type: 'int', nullable: true }) stars: number | null;
+  @Column({ type: 'jsonb', nullable: true }) badges: string[] | null;
 }

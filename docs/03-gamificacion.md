@@ -278,9 +278,27 @@ se necesitara un render muy personalizado, que no es el caso.
   - Las posiciones de los peligros viajan al celular para dar respuesta inmediata; alguien con conocimientos
     técnicos podría leerlas. Para la evaluación definitiva: variantes aleatorias de escena o validar cada toque en el servidor.
   - El pellizco con dos dedos no se probó en un celular real (solo en el navegador de escritorio con vista móvil).
-  - Falta la misión de práctica con pistas; hoy solo existe la versión evaluada.
   - El cambio de largo de `scenarios.kind` se aplicó a mano en la base local: TypeORM `synchronize` intentaba
     borrar y recrear la columna. Producción necesita migraciones.
+
+## 12.2 Experiencia del trabajador (2026-12-07)
+
+- **Flujo en 4 pasos** (`/c/:token`): Datos → Práctica → Evaluación → Logros, con el tema de 3 colores e íconos
+  Lucide, sin emojis. Las marcas del lienzo también usan el tema: primario = encontrado, secundario = falsa alarma,
+  terciario = pista y peligros no encontrados.
+- **Misión de práctica** (`practica-01.svg`, oficina con 3 peligros, datos en `PRACTICA_01` de `hunt-template.ts`):
+  sin reloj, 3 pistas (círculo aproximado alrededor de un peligro no encontrado), y al encontrar cada peligro se
+  muestra por qué es peligroso. Es opcional y no suma puntos. Se registra con `POST /public/attempts/:id/practice`
+  en `attempts.practice` (encontrados, pistas, duración) y en la auditoría (`practice_completed`).
+- **Estrellas**: 0 si no aprueba; 1 al aprobar, 2 desde 85 %, 3 con nota perfecta.
+- **Insignias** (`apps/api/src/training/badges.ts`), calculadas en el servidor al terminar y guardadas en `attempts.badges`:
+  Entrenado (completó la práctica), Autónomo (práctica sin pistas), Ojo de halcón (todos los peligros),
+  Pulso firme (sin falsas alarmas), Maestro de controles (mejor control en todos los casos) y A la primera.
+  Solo se muestran las que aplican al contenido de la capacitación. Ninguna premia solo la velocidad.
+- **Panel**: la tabla de resultados muestra estrellas; el detalle del intento muestra práctica, estrellas e
+  insignias; el CSV suma las columnas Práctica, Estrellas e Insignias. La página de verificación muestra estrellas e insignias.
+- **Pendiente**: el mapa de progreso "Mi planta segura", mentor con audio y retos por equipo (§5).
+  La práctica y sus pistas se declaran desde el celular (no hay forma de comprobarlas en el servidor).
 
 ## 13. Preguntas abiertas
 
